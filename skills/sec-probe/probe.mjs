@@ -10,12 +10,14 @@ const HELP = `Usage:
   node probe.mjs rls   --url <base> [--allow-host <host>] --supabase-url <https://xyz.supabase.co> --key <anon or publishable key> [--tables a,b]
   node probe.mjs idor  --url <base> [--allow-host <host>] --path </api/thing/{id}> --id <owned by A> --token-a <A's token> --token-b <B's token>
   node probe.mjs rate  --url <base> [--allow-host <host>] --path </api/login> [--method POST] [--body '{"email":"t@example.test","password":"wrong"}'] [--count 25]
+  node probe.mjs send  --url <base> [--allow-host <host>] --path </api/thing> [--method POST] [--body '{...}'] [--token <test token>] [--count 1-20]
   node probe.mjs --self-test
 
 scan  headers, CORS, exposed files and source maps, secrets in the HTML and same-origin JavaScript
 rls   reads one row from each table with only the public key (no user). Rows coming back = anyone can read that table
 idor  fetches A's record with B's token. Data coming back = broken access control
 rate  sends --count requests in a row and reports whether any were refused with 429
+send  sends one request (or --count copies at the same moment, for race checks) and shows each status and the start of the body
 
 Only use test accounts and test data. Never point this at a site you don't own.`;
 
@@ -191,6 +193,15 @@ async function rate(base, path, method, body, count) {
   report(codes[429] ? 'PASS' : 'FAIL', `Rate limit on ${method} ${url.pathname}`, Object.entries(codes).map(([k, v]) => `${v}× ${k}`).join(', ') + (codes[429] ? '' : ` - ${count} requests in a row were all accepted`));
 }
 
+// One request, or a few at once to show a race (a coupon redeemed twice). Light by design: 20 at most.
+async function send(base, path, method, body, token, count) {
+  if (!(count >= 1 && count <= 20)) throw new Error('--count must be 1 to 20. A race shows up with 10; more is a load test.');
+  const url = new URL(path, base);
+  const headers = { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) };
+  const all = await Promise.all(Array.from({ length: count }, () => get(url, { method, body, headers }).then(async r => [r.status, (await r.text()).slice(0, 160)]).catch(e => ['error', e.message])));
+  for (const [status, text] of all) report('INFO', `${method} ${url.pathname} -> ${status}`, findSecrets(text).length ? 'body held a key; not shown' : text.replace(/\s+/g, ' '));
+}
+
 function selfTest() {
   const assert = (c, m) => { if (!c) { console.error('FAIL', m); process.exit(1); } };
   assert(inScope('http://localhost:5173', null)[0], 'localhost allowed');
@@ -221,6 +232,7 @@ async function main() {
   if (cmd === 'scan') await scan(base);
   else if (cmd === 'rls') await rls(opt('supabase-url'), opt('key'), (opt('tables') || '').split(',').filter(Boolean));
   else if (cmd === 'idor') await idor(base, opt('path'), opt('id'), opt('token-a'), opt('token-b'));
+  else if (cmd === 'send') await send(base, opt('path'), (opt('method') || 'GET').toUpperCase(), opt('body'), opt('token'), Number(opt('count') || 1));
   else if (cmd === 'rate') await rate(base, opt('path'), (opt('method') || 'GET').toUpperCase(), opt('body'), Number(opt('count') || 25));
   else return console.log(HELP);
   if (flag('json')) console.log(JSON.stringify({ target: base, date: new Date().toISOString(), results }, null, 2));

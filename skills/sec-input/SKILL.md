@@ -44,6 +44,7 @@ Facts below were checked against OWASP documentation in December 2026. Prompt in
 
 React, Vue and Svelte escape text by default. XSS comes through the escape hatches ([OWASP XSS Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html)).
 
+- **Stored XSS usually comes through a field nobody thinks of as content:** a username, display name, team name or bio that other people see in a list, a comment thread, an admin panel or an email. Set a test account's name to `<img src=x onerror=alert(1)>` on the local app and open every page that shows names, including the admin pages. Text rendered by React, Vue or Svelte shows the tag harmlessly; an escape hatch runs it.
 - **`dangerouslySetInnerHTML`, `innerHTML`, `v-html` and `{@html}` with anything a user or a model wrote** is a **blocker** if other users see it, and **major** if only the author does. Render as text, or sanitise with [DOMPurify](https://github.com/cure53/DOMPurify) first.
 - **Markdown:** most renderers pass raw HTML through unless told not to. Disable HTML (`markdown-it` with `html: false`), or sanitise the output. `react-markdown` is safe by default as long as `rehype-raw` isn't added without `rehype-sanitize`.
 - **Links from users:** `href={user.website}` allows `javascript:alert(1)`. Allow only `http:` and `https:` (and `mailto:` where needed).

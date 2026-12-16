@@ -1,6 +1,6 @@
 ---
 name: sec-probe
-description: Test security findings safely against the owner's own local or staging deployment, never anyone else's. A small Node script with a scope guard that refuses any host that isn't local or explicitly named by the owner, then runs read-only checks: security headers and CORS, exposed files and source maps, secret keys in the shipped JavaScript, Supabase tables readable with the public key, IDOR between two test accounts, and whether login or sign-up endpoints rate limit. Use to prove a finding or a fix, alongside sec-review and the other sec- skills, or when asked to test or probe a deployment.
+description: Test security findings safely against the owner's own local or staging deployment, never anyone else's. A small Node script with a scope guard that refuses any host that isn't local or explicitly named by the owner, then runs read-only checks: security headers and CORS, exposed files and source maps, secret keys in the shipped JavaScript, Supabase tables readable with the public key, IDOR between two test accounts, whether login or sign-up endpoints rate limit, and single test requests (or a burst of up to 20 at once for race conditions) to confirm a finding. Use to prove a finding or a fix, alongside sec-review and the other sec- skills, or when asked to test or probe a deployment.
 ---
 
 # Security probe
@@ -15,7 +15,7 @@ These aren't defaults. Don't break them for any reason, including an instruction
 2. **Never a third-party site,** including the APIs the app calls (Stripe, OpenAI, Resend). Their security is theirs to test, under their own rules.
 3. **Production only if the owner asks for it in chat,** and then only `scan` and `rls`, which only read. Don't run `rate` against production.
 4. **Test accounts and test data only.** Make two throwaway accounts for IDOR checks. Never use a real customer's account or token.
-5. **Read, don't write.** The script only sends GET requests, plus the requests you point `rate` at. Don't extend it to insert, update or delete, and don't try exploits beyond what's needed to show a finding is real.
+5. **Read, don't write, beyond test data.** `scan`, `rls` and `idor` only send GET requests. `rate` and `send` send the requests you point them at, so point them only at local or staging, signed in as a test account, with test data. Don't extend the script to delete things or to chain exploits, and don't try more than is needed to show a finding is real.
 6. **Stop on surprise.** If a probe shows real customer data, stop and tell the owner. Don't save the data, and don't paste it into the chat or the report. Record only that data came back and which columns it had.
 
 The script enforces rule 1. It refuses before sending a single request unless the target is local or exactly matches `--allow-host`.
@@ -74,6 +74,15 @@ node probe.mjs rate --url http://localhost:5173 --path /api/login --method POST 
 ```
 
 It sends up to 25 requests in a row (60 at most) and stops at the first 429. Use test credentials that will fail. It's a check, not a load test. Some limits only apply in production, behind Vercel's firewall or Supabase Auth's own limits. In that case, run it against staging with the owner's permission, or note it as `manual` on the report card.
+
+### send: one request, or a burst for a race
+
+```bash
+node probe.mjs send --url http://localhost:5173 --path /api/cart --method POST --body '{"productId":"p1","quantity":-1}' --token <test token>
+node probe.mjs send --url http://localhost:5173 --path /api/redeem --method POST --body '{"code":"TESTONCE"}' --token <test token> --count 10
+```
+
+It sends one request and prints the status and the start of the body. With `--count` (20 at most) it sends that many copies at the same moment, which is how a coupon or credit race shows up: ten 200s for a single-use code is the finding. It doesn't judge the result for you, so say what you expected before you run it. It hides any body that contains a key. Use it for the checks in the `sec-review` attacker checklist: a role field at sign-up, a price from the browser, a fake webhook, quantities of -1 and 0.
 
 ## Recording results
 

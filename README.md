@@ -88,12 +88,13 @@ On the first real setup it was run on, the first finding was that GitHub Free do
 
 ## sec-probe: test against your own deployment, nothing else
 
-Reading code finds most problems, and a probe proves them. `probe.mjs` is a single Node file with no dependencies. It runs four kinds of read-only check:
+Reading code finds most problems, and a probe proves them. `probe.mjs` is a single Node file with no dependencies. It runs five kinds of check, all light:
 
 - **`scan`** checks headers and CORS, exposed `.env` and `.git` files, public source maps, and secret keys in the JavaScript a visitor downloads.
 - **`rls`** reads one row from each Supabase table using only the public key, which shows exactly what a stranger can see.
 - **`idor`** fetches user A's record with user B's token.
-- **`rate`** checks whether login or sign-up ever says no.
+- **`rate`** checks whether login, sign-up, a code check or the AI chat ever says no.
+- **`send`** sends one test request, or up to 20 at the same moment to show a race, such as a single-use coupon redeemed ten times.
 
 It refuses any host that isn't `localhost`, `*.test` or a host you name with `--allow-host`, before it sends a single request. The skill tells Claude never to point it at a site you don't own, including the APIs your app calls.
 
@@ -101,6 +102,21 @@ It refuses any host that isn't `localhost`, `*.test` or a host you name with `--
 node skills/sec-probe/probe.mjs --self-test
 node skills/sec-probe/probe.mjs scan --url http://localhost:4173
 ```
+
+### The 15-minute attacker checklist
+
+`sec-review` includes the attacks people try first on a vibe-coded app: stored XSS through a username, changing the id in a URL, an open `/admin` route, an API key in the bundle, prompt injection, making yourself admin at sign-up, a price set by the browser, a fake payment webhook, redeeming a coupon many times at once, ordering -1 items, brute-forcing a login code, reading a Supabase table with the public key, keys in git history, uploading a file that isn't an image, and spamming the AI chat to run up the bill. Each one maps to the skill that fixes it and, where it can, to a `sec-probe` command for your local or staging deployment.
+
+## Second opinions
+
+Another reviewer misses different things. All optional, checked December 2026:
+
+- Claude Code's built-in [`/security-review`](https://code.claude.com/docs/en/commands) reviews the changes on your branch. Reads code only.
+- [anthropics/claude-code-security-review](https://github.com/anthropics/claude-code-security-review) (MIT) runs that kind of review on every pull request. Reads code only; use it on pull requests from people you trust.
+- [Trail of Bits skills](https://github.com/trailofbits/skills) (CC-BY-SA-4.0): security skills for Claude Code, such as `insecure-defaults` and `static-analysis`.
+- [Shannon](https://github.com/KeygraphHQ/shannon) (AGPL-3.0): an autonomous pentester that runs real exploits against a running app.
+
+Anything that tests a running app, Shannon included, goes only at your own local or staging deployment with test accounts and disposable data. Never production, and never a site you don't control.
 
 ## Tried on a real app
 

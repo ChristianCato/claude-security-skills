@@ -45,6 +45,16 @@ Facts below were checked against Supabase, Next.js and OWASP documentation in De
 - **Reset links in email** shouldn't land on a page that loads third-party scripts, because the token in the URL leaks through the `Referer` header. Use `Referrer-Policy` (see `sec-headers`).
 - **Changing email or password** requires the current password or a recent login.
 
+### Login codes and OTPs
+
+A six-digit code has a million possible values. With no limit on wrong guesses, a script gets through them in hours, and much faster if the code never changes while it guesses. The [OWASP Multifactor Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html) asks for strict attempt limits, a short life and single use.
+
+- **Count wrong guesses per account or per code, not only per IP.** After about five wrong guesses, the code is dead and the user asks for a new one. Per-IP limits alone don't stop a guesser spread across many addresses.
+- **Codes expire** in minutes, are used once, and a new code replaces the old one.
+- **Supabase:** its verify endpoint allows 30 requests per 5 minutes per IP, and email codes and magic links last one hour by default ("Email OTP expiration" in the dashboard). Supabase doesn't document a per-code limit, so shorten the expiry to 10 to 15 minutes, and treat the per-IP limit as one layer ([Supabase Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits), checked 16 December 2026). Mark it `manual` for the owner to confirm.
+- **Hand-rolled codes** (a code stored in your own table and checked in an API route) need the attempt counter, expiry and single use written in, and compared with a constant-time check. Code with no attempt limit is **major**, and a **blocker** when the code is the only thing between a stranger and an account.
+- Prove it with `sec-probe rate` on the local verify route using a wrong code: expect a 429 or a "request a new code" response well before 25 tries.
+
 ## 5. Sessions and cookies
 
 - **Cookies holding sessions:** `HttpOnly` where the client doesn't need to read them, `Secure`, `SameSite=Lax` or `Strict`, and a narrow `Path`. Supabase's SSR helpers manage their own cookies. Don't copy tokens into extra cookies or `localStorage` by hand.
@@ -86,6 +96,7 @@ Facts below were checked against Supabase, Next.js and OWASP documentation in De
 | Passwords stored by the provider or with Argon2id/scrypt/bcrypt | Blocker | A04 |
 | Leaked password protection on (owner confirms) | Minor | A07 |
 | Redirect URLs allow-listed without broad wildcards | Major | A07 |
+| Login codes and OTPs limited per account or code, short-lived and single-use | Major | A07 |
 | Session cookies `Secure`, `HttpOnly` where possible, `SameSite` | Minor | A07 |
 | Sign-out revokes server-side | Minor | A07 |
 | No account enumeration in login, sign-up or reset | Minor | A07 |

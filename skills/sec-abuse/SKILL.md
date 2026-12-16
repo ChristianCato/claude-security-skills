@@ -24,6 +24,7 @@ Facts below were checked against Vercel, Supabase and OWASP documentation in Dec
 | Login | 5–10 per minute | IP and email |
 | Sign-up | 3–5 per hour | IP |
 | Password reset, magic link, OTP | 3 per hour | email or phone, and IP |
+| Checking a login code or OTP | 5 wrong guesses, then the code is dead | the code or account, not only IP (`sec-auth`) |
 | Contact or feedback form | 5 per hour | IP |
 | AI endpoints | per user per minute, plus a daily token budget | user id |
 | Everything else in `/api` | 60–100 per minute | user id or IP |

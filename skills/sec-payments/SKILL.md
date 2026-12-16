@@ -21,10 +21,23 @@ Facts below were checked against Stripe documentation in December 2026.
 
 - **Create Checkout Sessions and PaymentIntents on the server** with Price IDs or amounts looked up server-side ([Stripe Checkout](https://docs.stripe.com/payments/accept-a-payment?payment-ui=checkout&ui=stripe-hosted)). The browser sends what it wants to buy (a plan key or product id and a quantity), never the price.
 - **An amount, price or currency taken from the request body** is a **blocker**.
-- **Validate quantities and coupon codes** on the server. Negative quantities, absurd quantities and codes the user isn't entitled to are refused.
+- **Validate quantities and coupon codes** on the server. A quantity is a whole number from 1 to a sensible maximum (`z.number().int().min(1).max(50)`). A quantity of `-1` can turn a line into a credit and cut the total, and `0` or `0.5` can put a free item in the order, so these are refused with 400. Check this in your own cart and order code as well as in what you send to Stripe, because the order total your app saves and shows is yours. Codes the user isn't entitled to are refused too. A quantity or total the server never checks is a **blocker** when it changes what is charged.
 - **Tie the session to the user:** set `client_reference_id` or `metadata.user_id` from the verified session on the server, not from a request field.
 
-## 2. Webhooks are verified
+## 2. Coupons, credits and anything single-use
+
+A check followed by a separate write is a race. "Has this coupon been used? No. Mark it used." works for one click, but ten requests sent at the same moment all pass the check before any of them writes. That's how a single-use coupon gets redeemed ten times, or a balance of 100 credits pays for ten 100-credit items ([OWASP Business Logic Abuse, race conditions](https://owasp.org/www-project-top-10-for-business-logic-abuse/)).
+
+- **Make the check and the write one atomic step in the database:**
+  - A conditional update that only succeeds once: `update coupons set used_at = now(), used_by = $user where code = $code and used_at is null returning id`. No row back means it was already used.
+  - A unique constraint, so the second insert fails: `unique (coupon_id, user_id)` on a redemptions table for once-per-user codes.
+  - Balances move in one statement that checks them: `update accounts set credits = credits - $cost where id = $user and credits >= $cost returning credits`. Never read the balance, subtract in code, then write it back.
+  - Several steps that must happen together go in one transaction or a Postgres function called through `rpc()`.
+- **Never trust the browser to say a code is valid** or how much it's worth. The server looks the code up and applies the discount.
+- A single-use code, gift card, referral bonus, free trial or credit balance that a parallel burst can spend twice is a **blocker** when it gives away money or product, and **major** otherwise.
+- Stripe's own promotion codes enforce their limits on Stripe's side. The risk is codes and credits your app tracks itself.
+
+## 3. Webhooks are verified
 
 - **Verify the `Stripe-Signature` header** with `stripe.webhooks.constructEvent(rawBody, signature, endpointSecret)` ([Stripe webhooks](https://docs.stripe.com/webhooks)). An unverified webhook endpoint lets anyone POST a fake `checkout.session.completed`. **Blocker.**
 - **Use the raw body.** Parsing JSON first breaks verification, and the usual "fix" is to remove the check. In Next.js Route Handlers use `await req.text()`. In Express use `express.raw({ type: 'application/json' })` on that route, before any `express.json()`.
@@ -34,30 +47,30 @@ Facts below were checked against Stripe documentation in December 2026.
 - **Return 2xx quickly** and do slow work after. Failing deliveries are retried for days, and endpoints that keep failing get disabled.
 - Other providers sign webhooks too: Paddle, Lemon Squeezy and PayPal. Verify theirs the same way, with their own libraries.
 
-## 3. Fulfil from the webhook, not the success page
+## 4. Fulfil from the webhook, not the success page
 
 - **The success page is a redirect anyone can visit.** Stripe says fulfilling only from it is unreliable. Use the `checkout.session.completed` webhook (plus `checkout.session.async_payment_succeeded` for delayed methods). Granting access because `/success?session_id=…` loaded is a **blocker** unless the server retrieves that session from Stripe, checks `payment_status === 'paid'` and checks it belongs to the user.
 - **Access decisions read your database,** which the webhook updates, never a flag in `localStorage` or a query string.
 
-## 4. Subscriptions
+## 5. Subscriptions
 
 - **Subscription status is checked on the server** for every paid feature: `active` or `trialing`, from your own table kept in sync by webhooks (`customer.subscription.updated`, `deleted`, `invoice.payment_failed`).
 - **Users can't write their own plan.** The `plan` or `is_pro` column isn't writable from the browser (`sec-database`, column grants). That's a **blocker** if it is.
 - **The Customer Portal** handles plan changes and cancellations. Don't build your own unless you need to.
 - **Cancellation and failed payments** actually remove access when the period ends.
 
-## 5. Idempotency and retries
+## 6. Idempotency and retries
 
 - **Send an `Idempotency-Key`** on POST requests to Stripe that create things (charges, refunds, transfers), so a retried request doesn't charge twice ([Stripe idempotent requests](https://docs.stripe.com/api/idempotent_requests)). Use a UUID tied to the action, such as the order id plus the action.
 - **Double-click protection on the client** (disable the button while the request runs) is a courtesy. The idempotency key is the control.
 
-## 6. Keys and modes
+## 7. Keys and modes
 
 - **The secret key is server-only** (`sec-secrets`). Use a **restricted key** (`rk_…`) with only the permissions the server needs where you can.
 - **Test keys in development and preview, live keys in production only.** A live key in a preview deployment means test purchases cost real money, and a leaked preview leaks the live key. **Major.**
 - **Never collect card numbers in your own form fields.** Use Checkout, Payment Links or Elements, which keep you in the lightest PCI DSS self-assessment (SAQ A). Card numbers touching your server or logs is a **blocker**.
 
-## 7. Refunds, payouts and admin
+## 8. Refunds, payouts and admin
 
 - **Refund and payout actions** are admin-only, checked on the server (`sec-access`), logged (`sec-resilience`), and use idempotency keys.
 - **Turn on MFA for the Stripe account** and limit team roles. Mark it `manual`.
@@ -76,6 +89,8 @@ Then try these against the local server:
 - Send the same event twice. Expect one fulfilment.
 - Change the price in the checkout request from the browser's dev tools. The session should still charge the real price.
 - Visit `/success` with a made-up session id. Expect no access.
+- Send quantities of `-1`, `0` and `1.5` to the cart or checkout route. Expect 400 each time, and no change to any total.
+- Redeem one single-use test coupon ten times at once with `sec-probe send --count 10` (signed in as a test user). Expect one success and nine refusals, and one row in the redemptions table.
 
 ## Checklist for the report card
 
@@ -84,6 +99,8 @@ Then try these against the local server:
 | Price and currency set on the server | Blocker | A06 |
 | Checkout Sessions/PaymentIntents created on the server | Blocker | A06 |
 | Session tied to the user server-side | Major | A01 |
+| Quantities are whole numbers in range, checked on the server (no -1, 0 or fractions) | Blocker | A06 |
+| Coupons, credits and single-use codes spent in one atomic step (race tested) | Blocker | A06 |
 | Webhook signature verified on the raw body | Blocker | A08 |
 | Processed event ids recorded; fulfilment idempotent | Major | A08 |
 | Fulfilment from webhook, not the success page | Blocker | A06 |

@@ -57,7 +57,7 @@ Facts below were checked against OWASP, RFC, NCSC, Google and ICO sources in Dec
 - **Errors deny.** A `try/catch` around an auth or permission check that carries on when the check throws is a **blocker** where it guards private data. Check every `catch` block near auth code.
 - **Plain messages to the user,** with the detail in the server log (`sec-deploy`, section 4).
 - **Timeouts and retries** on third-party calls, so an outage at the email provider doesn't take the whole app down.
-- **Webhooks and jobs are retry-safe** (`sec-payments`, section 2).
+- **Webhooks and jobs are retry-safe** (`sec-payments`, section 3).
 
 ## 4. Backups and restore
 

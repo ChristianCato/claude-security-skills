@@ -42,6 +42,7 @@ Facts below were checked against OWASP documentation in December 2026.
 ## 3. Mass assignment
 
 - **Never pass the whole request body into a create or update.** `db.user.update({ where: { id }, data: req.body })` lets a user send `{ "role": "admin", "credits": 99999, "user_id": "someone-else" }`. **Blocker** if a privileged field is reachable, **major** otherwise.
+- **Sign-up is a create too.** A sign-up form that saves whatever fields arrive lets anyone register with `"role": "admin"` or `"is_admin": true`. New accounts always get the default role from the server. With Supabase, anything passed in `signUp({ options: { data } })` lands in `user_metadata`, which the user can change at any time, so a role read from there is a **blocker** (see section 2).
 - **Pick fields explicitly,** or parse with a schema that only lists the editable ones (`zod` `.pick()` or `.strict()`) ([OWASP Mass Assignment Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html)).
 - Supabase updates from the browser can set any column the RLS policy and column grants allow. See `sec-database`, section 2.
 
