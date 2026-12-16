@@ -136,12 +136,12 @@ Operations has no OWASP category of its own. Leave `owasp` empty on the report c
 ## Operations review: <project>
 
 ### Only on this machine
-- 3 local branches with no remote (feature/export-dst, last commit 12 Nov; ...)
-- files.zip (14 MB, untracked) in the project root: what is it?
-- 2 commits on test/ux-polish not on origin
+- 3 local branches with no remote (feature/csv-import, last commit 12 Nov; ...)
+- backup.zip (14 MB, untracked) in the project root: what is it?
+- 2 commits on fix/totals not on origin
 
 ### Only in a dashboard
-- Live schema has table `month_closes` policies not in sql/ (owner to confirm via supabase db diff)
+- Live schema has table `invoices` policies not in sql/ (owner to confirm via supabase db diff)
 
 ### Fresh clone
 - npm ci and npm run build pass with .env.example values
@@ -154,6 +154,6 @@ Operations has no OWASP category of its own. Leave `owasp` empty on the report c
 - README: added env vars table and dashboard settings list
 
 ### Needs the owner
-- Push or delete the 3 local branches; decide what files.zip is
+- Push or delete the 3 local branches; decide what backup.zip is
 - Move the repo and projects to the company organisation, or add a second owner
 ```
