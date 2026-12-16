@@ -23,8 +23,8 @@
     "tested": ["http://localhost:5173", "https://staging.northline.example"],
     "excluded": ["Supabase dashboard settings not visible in code", "Third-party services (Stripe, Resend) beyond how this app calls them", "A manual penetration test"]
   },
-  "before": { "secrets": 40, "database": 25, "access": 54, "auth": 78, "input": 82, "ai": null, "headers": 47, "abuse": 60, "payments": 70, "dependencies": 73, "privacy": 66, "deploy": 62, "resilience": 55, "ops": 60 },
-  "after":  { "secrets": 100, "database": 97, "access": 100, "auth": 94, "input": 97, "ai": null, "headers": 95, "abuse": 89, "payments": 100, "dependencies": 97, "privacy": 89, "deploy": 92, "resilience": 82, "ops": 89 },
+  "before": { "secrets": 40, "database": 25, "access": 54, "auth": 78, "input": 82, "ai": null, "headers": 47, "abuse": 60, "payments": 70, "dependencies": 73, "privacy": 66, "deploy": 62, "resilience": 55, "ops": 60, "agents": 45 },
+  "after":  { "secrets": 100, "database": 97, "access": 100, "auth": 94, "input": 97, "ai": null, "headers": 95, "abuse": 89, "payments": 100, "dependencies": 97, "privacy": 89, "deploy": 92, "resilience": 82, "ops": 89, "agents": 92 },
   "metrics": [ ["Tables with RLS off", "4", "0"], ["Secrets in client bundle", "2", "0"], ["npm audit high or critical", "5", "0"], ["Security headers present", "1 of 6", "6 of 6"] ],
   "checks": [
     { "category": "secrets", "owasp": "A04", "text": "No secret keys in the client bundle", "result": "fixed" },
@@ -42,7 +42,9 @@
     { "category": "deploy", "owasp": "A02", "text": "Preview deployments require login", "result": "pass" },
     { "category": "resilience", "owasp": "A09", "text": "Failed logins and permission errors are logged", "result": "manual" },
     { "category": "ops", "owasp": "A08", "text": "Production can be rebuilt from the remote alone", "result": "fixed" },
-    { "category": "ops", "owasp": "", "text": "No business data only on one laptop", "result": "pass" }
+    { "category": "ops", "owasp": "", "text": "No business data only on one laptop", "result": "pass" },
+    { "category": "agents", "owasp": "A01", "text": "No agent can push to main or deploy to production without a person approving", "result": "fixed" },
+    { "category": "agents", "owasp": "A04", "text": "Agents are denied reading .env files and secrets", "result": "fixed" }
   ],
   "fixed": [
     { "category": "secrets", "text": "Supabase service_role key moved out of VITE_ variables into a server-only env var and rotated", "where": "src/lib/admin.ts:3" },
@@ -251,7 +253,7 @@
     ['secrets', 'Secrets', 15], ['database', 'Database', 15], ['access', 'Access control', 15],
     ['auth', 'Authentication', 10], ['input', 'Input and uploads', 10], ['ai', 'AI features', 5],
     ['headers', 'Headers and CORS', 5], ['abuse', 'Abuse and limits', 5], ['payments', 'Payments', 5],
-    ['dependencies', 'Dependencies', 5], ['privacy', 'Privacy', 5], ['deploy', 'Deployment', 5], ['resilience', 'Resilience', 5], ['ops', 'Operations', 10],
+    ['dependencies', 'Dependencies', 5], ['privacy', 'Privacy', 5], ['deploy', 'Deployment', 5], ['resilience', 'Resilience', 5], ['ops', 'Operations', 10], ['agents', 'AI access', 10],
   ];
   const OWASP = [['A01', 'Broken Access Control'], ['A02', 'Security Misconfiguration'], ['A03', 'Software Supply Chain Failures'], ['A04', 'Cryptographic Failures'], ['A05', 'Injection'], ['A06', 'Insecure Design'], ['A07', 'Authentication Failures'], ['A08', 'Software or Data Integrity Failures'], ['A09', 'Security Logging and Alerting Failures'], ['A10', 'Mishandling of Exceptional Conditions']];
   const applies = s => CATS.filter(([k]) => s && s[k] != null);

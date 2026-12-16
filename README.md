@@ -26,6 +26,7 @@ The rules lean on OWASP and the vendors' own documentation, and each skill links
 | Privacy | [`sec-privacy`](skills/sec-privacy/SKILL.md) | UK GDPR and PECR, including the 2026 cookie exemptions, retention, personal data in logs, the privacy notice |
 | Deploy | [`sec-deploy`](skills/sec-deploy/SKILL.md) | Env vars per environment, preview deployments, debug and seed routes, source maps, cron secrets |
 | Resilience | [`sec-resilience`](skills/sec-resilience/SKILL.md) | Security logging and alerts, failing closed, backups, an incident plan, `security.txt`, SPF, DKIM and DMARC |
+| AI access | [`sec-agents`](skills/sec-agents/SKILL.md) | What Claude and other agents connected to the project could read and change: permissions, connectors, CLI logins and token scopes, whether anything reaches production without a person, secrets in notes, prompt injection |
 | Ops | [`sec-ops`](skills/sec-ops/SKILL.md) | What would be lost if the laptop died: unpushed work, data and config that exist only locally or in a dashboard, whether a fresh clone builds, who owns the accounts |
 | Testing | [`sec-probe`](skills/sec-probe/SKILL.md) | A small script that tests findings against your own deployment only, and refuses anything else |
 
@@ -35,7 +36,7 @@ Accessibility isn't scored here, because [`ui-accessibility`](https://github.com
 
 ## sec-review: one command, a score and a report card
 
-<img src="assets/previews/report-card.png" alt="A security review report card: overall score 95, Safe to ship, fourteen area scores with before and after, and a grid of the OWASP Top 10 with what was checked under each" width="100%">
+<img src="assets/previews/report-card.png" alt="A security review report card: overall score 95, Safe to ship, fifteen area scores with before and after, and a grid of the OWASP Top 10 with what was checked under each" width="100%">
 
 `/sec-review` maps the app first: where code runs, where data comes in, which secrets it uses, and who must never see whose data. Then it runs the skills in order, starting with the ones that leak data. Each area is scored out of 100 before and after. A blocker costs 15 points and a polish item 1, and the overall score is a weighted average in which secrets, database and access control count most.
 
@@ -54,6 +55,14 @@ The score can't hide a hole:
 The report card lists every check that ran, not just the failures, grouped under the OWASP Top 10, so someone reading it can see how much was looked at. It also says what wasn't covered. Open `report.html?public` for the version to share. That hides file paths and the details of anything still open, because a full list of open findings is a map for an attacker.
 
 It never says "secure". A review shows what was checked on a given commit and what passed. It isn't a penetration test, and it goes out of date as the code changes. The card says that in its footer.
+
+## sec-agents: what could an AI with your setup do?
+
+People building with Claude usually have far more connected than the app itself: GitHub logged in on the laptop, Vercel and Supabase as connectors, often email, a CRM or an ad account too. The app can be locked down while the setup around it is wide open.
+
+`sec-agents` first works out what it can check on your machine. That means the Claude Code settings, the connectors in the session, and whether `gh`, `vercel` or `supabase` are installed and logged in. It uses them only to read: who am I, which scopes, which branches are protected. It never deploys, pushes or sends anything to "test" access. Then it maps every route an agent has into your code and data, and ends with plain sentences about what an agent could do today and after the fixes. For example: "push to `main`, which deploys to production, with no review" or "run any SQL on the production database through the connector".
+
+When I ran it on my own machine, the first finding was that GitHub Free doesn't allow branch protection on private repos. Every private repo that Vercel deploys from `main` was one agent push away from production.
 
 ## sec-probe: test against your own deployment, nothing else
 
@@ -116,7 +125,7 @@ claude-security-skills/
 ├── skills/
 │   ├── sec-review/         SKILL.md, report-template.html
 │   ├── sec-probe/          SKILL.md, probe.mjs
-│   └── sec-*/              SKILL.md for each of the fourteen areas
+│   └── sec-*/              SKILL.md for each of the fifteen areas
 ├── index.html              the page at christiancato.github.io/claude-security-skills
 ├── assets/                 logo and the report card preview
 └── .claude-plugin/         plugin and marketplace manifests
