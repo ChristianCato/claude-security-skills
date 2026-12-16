@@ -1,3 +1,5 @@
+<img src="assets/mascot.svg" alt="The security agent: a padlock in a black suit, hat and sunglasses" width="150" align="right">
+
 # <img src="assets/logo.svg" alt="" width="40" align="top"> Claude security skills
 
 I build a lot of sites and tools with Claude: dashboards on Supabase, internal apps on Vercel, the odd thing that takes payments. They work. Whether they're safe is a different question, and "it works" tells you nothing about it. The holes in vibe-coded apps are nearly always the same few: a secret key shipped to the browser, a Supabase table with row-level security off, an API route that returns any record you ask for by id, a Stripe webhook nobody verifies.

@@ -87,6 +87,11 @@
   @media (max-width: 920px) { .hero, .probe, .install { grid-template-columns: 1fr; } .skills { grid-template-columns: 1fr 1fr; } .skill.start { grid-column: span 2; grid-template-columns: 1fr; } .points { grid-template-columns: 1fr; } .term { transform: none; } nav .links a:not(.gh) { display: none; } }
   @media (max-width: 560px) { .skills { grid-template-columns: 1fr; } .skill.start { grid-column: span 1; } .term { font-size: 12px; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  /* The mascot perches on the hero card */
+  .perch { position: relative; }
+  .mascot { position: absolute; width: 132px; top: -118px; right: 84px; z-index: 2; pointer-events: none; }
+  @media (max-width: 920px) { .mascot { width: 104px; top: -92px; } }
 </style>
 </head>
 <body>
@@ -112,12 +117,12 @@
         <a class="btn light" href="skills/sec-review/report-template.html">Open a sample report card</a>
       </div>
     </div>
-    <div class="term" aria-label="A probe run against a local build: headers and secret checks going from fail to pass">
+    <div class="perch"><img class="mascot" src="assets/mascot.svg" alt="The security agent: a padlock in a black suit, hat and sunglasses" width="132" height="169"><div class="term" aria-label="A probe run against a local build: headers and secret checks going from fail to pass">
       <div class="bar"><span>sec-probe</span><span id="phase">before</span></div>
       <div class="cmd">$ node probe.mjs scan --url http://localhost:4173</div>
       <div id="rows"></div>
       <div class="note" id="note">Run against a local production build. It refuses any host you haven't named.</div>
-    </div>
+    </div></div>
   </header>
 </div>
 
