@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Security review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+
+<!-- Claude: replace this JSON with the review's data. Keep the shape; the page works everything else out.
+     Add ?public to the URL (or set "public": true) for the shareable view: file paths and unfixed findings are hidden. -->
+<script id="report-data" type="application/json">
+{
+  "project": "Northline Shifts",
+  "page": "Web app and API",
+  "url": "https://staging.northline.example",
+  "date": "2026-12-16",
+  "commit": "4f2a91c",
+  "stack": ["Vite", "React", "Supabase", "Vercel functions", "Stripe"],
+  "scope": {
+    "method": "Code review of the whole repository and git history, plus sec-probe checks against the two targets below",
+    "tested": ["http://localhost:5173", "https://staging.northline.example"],
+    "excluded": ["Supabase dashboard settings not visible in code", "Third-party services (Stripe, Resend) beyond how this app calls them", "A manual penetration test"]
+  },
+  "before": { "secrets": 40, "database": 25, "access": 54, "auth": 78, "input": 82, "ai": null, "headers": 47, "abuse": 60, "payments": 70, "dependencies": 73, "privacy": 66, "deploy": 62, "resilience": 55 },
+  "after":  { "secrets": 100, "database": 97, "access": 100, "auth": 94, "input": 97, "ai": null, "headers": 95, "abuse": 89, "payments": 100, "dependencies": 97, "privacy": 89, "deploy": 92, "resilience": 82 },
+  "metrics": [ ["Tables with RLS off", "4", "0"], ["Secrets in client bundle", "2", "0"], ["npm audit high or critical", "5", "0"], ["Security headers present", "1 of 6", "6 of 6"] ],
+  "checks": [
+    { "category": "secrets", "owasp": "A04", "text": "No secret keys in the client bundle", "result": "fixed" },
+    { "category": "secrets", "owasp": "A04", "text": "No secrets in git history", "result": "fixed" },
+    { "category": "database", "owasp": "A01", "text": "RLS enabled on every exposed table", "result": "fixed" },
+    { "category": "database", "owasp": "A01", "text": "Anon key cannot read other users' rows (probed)", "result": "pass" },
+    { "category": "access", "owasp": "A01", "text": "User A cannot read or change user B's records (probed)", "result": "fixed" },
+    { "category": "auth", "owasp": "A07", "text": "Server verifies the user on every protected route", "result": "pass" },
+    { "category": "input", "owasp": "A05", "text": "No unsanitised HTML rendering", "result": "pass" },
+    { "category": "headers", "owasp": "A02", "text": "Content-Security-Policy set and enforced", "result": "fixed" },
+    { "category": "abuse", "owasp": "A06", "text": "Rate limit on sign-up, login and email endpoints", "result": "fixed" },
+    { "category": "payments", "owasp": "A08", "text": "Stripe webhook signature verified on the raw body", "result": "fixed" },
+    { "category": "dependencies", "owasp": "A03", "text": "No high or critical advisories", "result": "fixed" },
+    { "category": "privacy", "owasp": "", "text": "Analytics waits for consent", "result": "fail" },
+    { "category": "deploy", "owasp": "A02", "text": "Preview deployments require login", "result": "pass" },
+    { "category": "resilience", "owasp": "A09", "text": "Failed logins and permission errors are logged", "result": "manual" }
+  ],
+  "fixed": [
+    { "category": "secrets", "text": "Supabase service_role key moved out of VITE_ variables into a server-only env var and rotated", "where": "src/lib/admin.ts:3" },
+    { "category": "database", "text": "RLS enabled on shifts, invoices, profiles and notes with owner-only policies", "where": "supabase/migrations/0012_rls.sql" },
+    { "category": "access", "text": "Invoice API now checks the invoice belongs to the caller", "where": "api/invoice.ts:21" },
+    { "category": "headers", "text": "CSP, HSTS, frame-ancestors, nosniff, Referrer-Policy and Permissions-Policy added", "where": "vercel.json:4" },
+    { "category": "payments", "text": "Webhook verified with constructEvent on the raw body", "where": "api/stripe-webhook.ts:9" }
+  ],
+  "left": [
+    { "category": "privacy", "severity": "minor", "text": "Analytics loads before the cookie banner choice", "why": "Owner is choosing a consent tool" },
+    { "category": "resilience", "severity": "minor", "text": "No alert on spikes in failed logins", "why": "Needs a logging service the owner hasn't picked" }
+  ],
+  "next": [
+    { "category": "privacy", "text": "Load analytics only after consent", "points": 1 },
+    { "category": "resilience", "text": "Send auth failures to a log drain with an alert", "points": 1 },
+    { "category": "abuse", "text": "Add a CAPTCHA or Turnstile to sign-up", "points": 1 }
+  ],
+  "history": [ { "date": "2026-11-20", "overall": 52 } ]
+}
+</script>
+
+<style>
+  :root {
+    --paper: oklch(0.965 0.006 160); --surface: oklch(1 0 0); --ink: oklch(0.21 0.03 175); --muted: oklch(0.5 0.02 175);
+    --faint: oklch(0.21 0.03 175 / 0.08); --proof: oklch(0.55 0.15 40);
+    --b-ship: oklch(0.62 0.14 155); --b-near: oklch(0.74 0.14 75); --b-pass: oklch(0.68 0.16 48); --b-not: oklch(0.58 0.19 28);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font: 400 15px/1.5 "Hanken Grotesk", system-ui, sans-serif; padding: 40px clamp(16px, 5vw, 64px) 72px; max-width: 1240px; margin: 0 auto; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .top { display: flex; align-items: center; gap: 14px; margin-bottom: 28px; }
+  .mark { width: 40px; height: 40px; flex: none; }
+  .top .who { font-size: 13px; color: var(--muted); }
+  .top h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+  .top .date { margin-left: auto; font-size: 13px; color: var(--muted); text-align: right; }
+  .top a { color: inherit; }
+
+  .hero { background: var(--ink); color: oklch(0.96 0.01 160); border-radius: 28px; padding: clamp(24px, 4vw, 44px); display: grid; grid-template-columns: auto 1fr auto; gap: clamp(24px, 4vw, 56px); align-items: center; margin-bottom: 20px; }
+  .ring { width: 220px; height: 220px; position: relative; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .score { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .ring .score b { font: 600 76px/1 "Hanken Grotesk", sans-serif; letter-spacing: -0.05em; }
+  .ring .score span { font-size: 13px; color: oklch(0.78 0.02 160); }
+  .verdict { font: 400 clamp(40px, 5vw, 64px)/1 Newsreader, Georgia, serif; letter-spacing: -0.03em; }
+  .verdict-sub { margin-top: 14px; font-size: 17px; color: oklch(0.85 0.02 160); max-width: 38ch; }
+  .verdict-sub b { color: oklch(1 0 0); font-weight: 600; }
+  .gate { margin-top: 18px; padding-top: 14px; border-top: 1px solid oklch(1 0 0 / 0.14); font-size: 15px; color: oklch(0.85 0.02 160); max-width: 44ch; }
+  .gate b { font-weight: 600; color: var(--gate, oklch(1 0 0)); }
+  .trend { align-self: stretch; display: grid; align-content: end; gap: 8px; min-width: 180px; }
+  .trend .label { font-size: 12px; color: oklch(0.72 0.02 160); }
+  .trend svg text { font: 500 11px "Hanken Grotesk", sans-serif; fill: oklch(0.72 0.02 160); }
+
+  .cats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .cat { background: var(--surface); border-radius: 18px; padding: 18px 20px 20px; box-shadow: 0 1px 2px oklch(0.2 0.03 175 / 0.05), 0 6px 20px -10px oklch(0.2 0.03 175 / 0.15); }
+  .cat.na { background: transparent; box-shadow: inset 0 0 0 1px var(--faint); color: var(--muted); }
+  .cat .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .cat .name { font-weight: 600; }
+  .cat .skill { font-size: 12px; color: var(--muted); }
+  .cat .value { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 12px; }
+  .cat .value b { font-size: 38px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
+  .cat.na .value b { font-size: 20px; font-weight: 500; letter-spacing: 0; }
+  .chip { font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: oklch(0.62 0.14 155 / 0.12); color: oklch(0.45 0.12 155); }
+  .chip.down { background: oklch(0.58 0.19 28 / 0.12); color: var(--b-not); }
+  .track { position: relative; height: 8px; border-radius: 999px; background: var(--faint); }
+  .track .fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; width: 0; transition: width 1s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .track .was { position: absolute; top: -4px; bottom: -4px; width: 2px; border-radius: 1px; background: var(--ink); opacity: 0; transition: opacity 0.3s 0.6s; }
+  .track .was::after { content: attr(data-label); position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .cat .foot { height: 14px; }
+
+  .row { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .card { background: var(--surface); border-radius: 18px; padding: 24px 26px; box-shadow: 0 1px 2px oklch(0.2 0.03 175 / 0.05), 0 6px 20px -10px oklch(0.2 0.03 175 / 0.15); }
+  .card h2 { font-size: 17px; font-weight: 600; margin-bottom: 4px; }
+  .card .sub { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+  .card.wide { margin-bottom: 16px; }
+
+  .owasp { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 22px; }
+  .owasp div { border-radius: 12px; padding: 10px 12px; background: var(--faint); font-size: 13px; line-height: 1.3; }
+  .owasp b { display: block; font-size: 12px; margin-bottom: 2px; }
+  .owasp .s { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; }
+  .checks { columns: 2; column-gap: 32px; padding: 0; }
+  .checks li { list-style: none; break-inside: avoid; display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 7px 0; border-top: 1px solid var(--faint); font-size: 14px; }
+  .res { font-size: 12px; font-weight: 600; padding: 1px 0; }
+  .res.pass, .res.fixed { color: oklch(0.45 0.12 155); } .res.fail { color: var(--b-not); } .res.manual { color: oklch(0.55 0.13 70); } .res.na { color: var(--muted); }
+  .checks small { color: var(--muted); font-size: 12px; }
+
+  .scope dl { display: grid; grid-template-columns: 120px 1fr; gap: 8px 16px; font-size: 14px; }
+  .scope dt { color: var(--muted); }
+  .scope ul { padding-left: 18px; }
+
+  .next { display: grid; gap: 10px; padding: 0; }
+  .next li { list-style: none; display: grid; grid-template-columns: 64px 1fr; gap: 16px; align-items: center; padding: 14px 16px; border-radius: 14px; background: oklch(0.55 0.15 40 / 0.06); }
+  .next .pts { font: 600 26px/1 "Hanken Grotesk", sans-serif; color: var(--proof); letter-spacing: -0.03em; }
+  .next .pts small { display: block; font-size: 11px; font-weight: 500; letter-spacing: 0; color: var(--muted); margin-top: 3px; }
+  .next .what { font-weight: 500; }
+  .next .area { font-size: 12px; color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 500; font-size: 12px; color: var(--muted); padding: 0 0 8px; }
+  td { padding: 10px 0; border-top: 1px solid var(--faint); }
+  th:not(:first-child), td:not(:first-child) { text-align: right; }
+  td.after { font-weight: 600; }
+
+  .fixed { columns: 2; column-gap: 32px; }
+  .group { break-inside: avoid; margin-bottom: 18px; }
+  .group h3 { font-size: 13px; font-weight: 600; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+  .group h3 i { width: 8px; height: 8px; border-radius: 50%; }
+  .group ul { padding: 0; }
+  .group li { list-style: none; padding: 6px 0 6px 16px; position: relative; font-size: 14px; }
+  .group li::before { content: ""; position: absolute; left: 0; top: 14px; width: 6px; height: 2px; background: var(--muted); opacity: 0.5; }
+  code { font-size: 12px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+  .left { padding: 0; }
+  .left li { list-style: none; padding: 8px 0; border-top: 1px solid var(--faint); font-size: 14px; }
+  .left li span { color: var(--muted); }
+  .sev { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 6px; }
+  .sev.blocker { color: var(--b-not); } .sev.major { color: oklch(0.55 0.15 48); } .sev.minor, .sev.polish { color: var(--muted); }
+
+  footer { margin-top: 32px; font-size: 13px; color: var(--muted); max-width: 80ch; }
+  footer a { color: inherit; }
+  .public code, .public .private { display: none; }
+
+  .reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.6s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (max-width: 1080px) { .cats { grid-template-columns: repeat(3, 1fr); } .owasp { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 960px) { .hero { grid-template-columns: 1fr; } .trend { min-width: 0; } .cats { grid-template-columns: repeat(2, 1fr); } .row { grid-template-columns: 1fr; } .fixed, .checks { columns: 1; } }
+  @media (max-width: 560px) { .cats { grid-template-columns: 1fr; } .ring { width: 180px; height: 180px; } .ring .score b { font-size: 60px; } .scope dl { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { *, .reveal { transition: none !important; opacity: 1 !important; transform: none !important; } }
+  @media print { body { background: #fff; padding: 0; } .reveal { opacity: 1; transform: none; } .card, .cat { box-shadow: none; border: 1px solid #ddd; } .hero, .card, .cat { break-inside: avoid; } .track .fill { transition: none; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+  <div class="top">
+    <svg class="mark" viewBox="0 0 128 128" aria-hidden="true"><rect width="128" height="128" rx="30" fill="oklch(0.21 0.03 175)"/><path d="M44 58 V46 a20 20 0 0 1 40 0 V58" fill="none" stroke="#f2f6f4" stroke-width="9" stroke-linecap="round"/><rect x="34" y="58" width="60" height="44" rx="10" fill="#f2f6f4"/><path d="M52 80 l9 9 l16 -18" fill="none" stroke="#d96a3b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><div class="who" id="who"></div><h1 id="page"></h1></div>
+    <div class="date" id="date"></div>
+  </div>
+
+  <section class="hero" aria-label="Overall score">
+    <div class="ring">
+      <svg viewBox="0 0 220 220" aria-hidden="true">
+        <circle cx="110" cy="110" r="96" fill="none" stroke="oklch(1 0 0 / 0.1)" stroke-width="16"/>
+        <circle id="ring-before" cx="110" cy="110" r="96" fill="none" stroke="oklch(1 0 0 / 0.28)" stroke-width="16" stroke-linecap="round"/>
+        <circle id="ring-after" cx="110" cy="110" r="96" fill="none" stroke-width="16" stroke-linecap="round"/>
+      </svg>
+      <div class="score"><b class="num" id="overall">0</b><span>out of 100</span></div>
+    </div>
+    <div>
+      <div class="verdict" id="verdict"></div>
+      <p class="verdict-sub" id="verdict-sub"></p>
+      <p class="gate" id="gate"></p>
+    </div>
+    <div class="trend" id="trend"></div>
+  </section>
+
+  <section class="cats" id="cats" aria-label="Scores by area"></section>
+
+  <section class="card wide reveal" aria-labelledby="cov-h">
+    <h2 id="cov-h">What was checked</h2>
+    <p class="sub" id="cov-sub"></p>
+    <div class="owasp" id="owasp"></div>
+    <ul class="checks" id="checks"></ul>
+  </section>
+
+  <section class="row">
+    <div class="card reveal">
+      <h2>Next three fixes</h2>
+      <p class="sub">What would add the most to the overall score from here</p>
+      <ol class="next" id="next"></ol>
+    </div>
+    <div class="card reveal" id="metrics-card">
+      <h2>Measured</h2>
+      <p class="sub">Counted from the code and the probe runs</p>
+      <table class="num"><thead><tr><th></th><th>Before</th><th>After</th></tr></thead><tbody id="metrics"></tbody></table>
+    </div>
+  </section>
+
+  <section class="row">
+    <div class="card reveal">
+      <h2>What changed</h2>
+      <p class="sub" id="fixed-count"></p>
+      <div class="fixed" id="fixed"></div>
+    </div>
+    <div class="card reveal">
+      <h2>Still open</h2>
+      <p class="sub" id="left-sub">Not fixed in this review, with the reason</p>
+      <ul class="left" id="left"></ul>
+    </div>
+  </section>
+
+  <section class="card wide reveal scope" aria-labelledby="scope-h">
+    <h2 id="scope-h">Scope</h2>
+    <p class="sub">What this review covered, and what it didn't</p>
+    <dl id="scope"></dl>
+  </section>
+
+  <footer id="foot"></footer>
+
+<script>
+  // ponytail: plain DOM and SVG, no framework. Everything derived from the JSON above, so scores can't disagree.
+  const D = JSON.parse(document.getElementById('report-data').textContent);
+  const PUBLIC = D.public || new URLSearchParams(location.search).has('public');
+  if (PUBLIC) document.body.classList.add('public');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CATS = [
+    ['secrets', 'Secrets', 15], ['database', 'Database', 15], ['access', 'Access control', 15],
+    ['auth', 'Authentication', 10], ['input', 'Input and uploads', 10], ['ai', 'AI features', 5],
+    ['headers', 'Headers and CORS', 5], ['abuse', 'Abuse and limits', 5], ['payments', 'Payments', 5],
+    ['dependencies', 'Dependencies', 5], ['privacy', 'Privacy', 5], ['deploy', 'Deployment', 5], ['resilience', 'Resilience', 5],
+  ];
+  const OWASP = [['A01', 'Broken Access Control'], ['A02', 'Security Misconfiguration'], ['A03', 'Software Supply Chain Failures'], ['A04', 'Cryptographic Failures'], ['A05', 'Injection'], ['A06', 'Insecure Design'], ['A07', 'Authentication Failures'], ['A08', 'Software or Data Integrity Failures'], ['A09', 'Security Logging and Alerting Failures'], ['A10', 'Mishandling of Exceptional Conditions']];
+  const applies = s => CATS.filter(([k]) => s && s[k] != null);
+  // Weights are relative: areas that don't apply (null) drop out and the rest are scaled to fill.
+  const overall = s => { const c = applies(s); if (!c.length) return null; const w = c.reduce((t, x) => t + x[2], 0); return Math.round(c.reduce((t, [k, , x]) => t + s[k] * x, 0) / w); };
+  const band = v => v >= 90 ? ['Safe to ship', 'var(--b-ship)'] : v >= 75 ? ['Nearly there', 'var(--b-near)'] : v >= 60 ? ['Needs work', 'var(--b-pass)'] : ['Not ready', 'var(--b-not)'];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const label = k => (CATS.find(c => c[0] === k) || [, k])[1];
+
+  const left = D.left || [], blockers = left.filter(l => l.severity === 'blocker').length, majors = left.filter(l => l.severity === 'major').length;
+  const after = overall(D.after), before = overall(D.before);
+  // An open blocker means Not ready, whatever the score.
+  let [verdict, colour] = blockers ? ['Not ready', 'var(--b-not)'] : band(after);
+  if (!blockers && majors && verdict === 'Safe to ship') [verdict, colour] = ['Nearly there', 'var(--b-near)'];
+  document.title = `Security review: ${D.project} · ${after}`;
+  document.getElementById('who').textContent = D.project;
+  document.getElementById('page').textContent = D.page;
+  document.getElementById('date').innerHTML = `${fmtDate(D.date)}${D.commit ? ` · commit <span class="num">${esc(D.commit)}</span>` : ''}${D.url && !PUBLIC ? `<br><a href="${esc(D.url)}">${esc(D.url.replace(/^https?:\/\//, ''))}</a>` : ''}`;
+  document.getElementById('verdict').textContent = verdict;
+  const last = (D.history || []).at(-1);
+  document.getElementById('verdict-sub').innerHTML = [
+    before != null ? `Up <b>${after - before} points</b> in this review, from ${before} to ${after}.` : `Scored ${after} overall.`,
+    last ? `${last.overall} at the last review on ${fmtDate(last.date).replace(/ \d{4}$/, '')}.` : '',
+  ].join(' ');
+  const gate = document.getElementById('gate');
+  gate.style.setProperty('--gate', blockers ? 'var(--b-not)' : majors ? 'var(--b-near)' : 'var(--b-ship)');
+  gate.innerHTML = blockers ? `<b>${blockers} blocker${blockers > 1 ? 's' : ''} still open.</b> Not ready until ${blockers > 1 ? 'they are' : 'it is'} fixed, whatever the score.`
+    : majors ? `<b>No blockers open.</b> ${majors} major issue${majors > 1 ? 's' : ''} left to fix before calling it safe to ship.`
+    : `<b>No blockers or major issues open.</b>`;
+
+  // Score ring
+  const C = 2 * Math.PI * 96, ra = document.getElementById('ring-after'), rb = document.getElementById('ring-before');
+  for (const r of [ra, rb]) { r.style.strokeDasharray = C; r.style.strokeDashoffset = C; }
+  ra.style.stroke = colour;
+  const num = document.getElementById('overall'), from = before ?? 0, t0 = performance.now() + 350;
+  rb.style.transition = 'stroke-dashoffset 0.6s ease-out'; if (before != null) requestAnimationFrame(() => rb.style.strokeDashoffset = C * (1 - before / 100));
+  (function tick(now) {
+    const t = still ? 1 : Math.max(0, Math.min(1, (now - t0) / 1400)), e = 1 - Math.pow(1 - t, 4), v = from + (after - from) * e;
+    ra.style.strokeDashoffset = C * (1 - v / 100); num.textContent = Math.round(v);
+    if (t < 1) requestAnimationFrame(tick);
+  })(performance.now());
+
+  // Trend across reviews
+  const pts = [...(D.history || []), { date: D.date, overall: after }];
+  if (pts.length > 1) {
+    const W = 220, H = 100, x = i => 24 + i * ((W - 48) / (pts.length - 1)), y = v => H - 22 - (v / 100) * (H - 44);
+    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p.overall)}`).join('');
+    document.getElementById('trend').innerHTML = `<div class="label">Overall, by review</div>
+      <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-label="Overall score by review">
+        <path d="${d}" fill="none" stroke="oklch(1 0 0 / 0.5)" stroke-width="2" stroke-linejoin="round"/>
+        ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.overall)}" r="${i === pts.length - 1 ? 5 : 3.5}" fill="${i === pts.length - 1 ? colour : 'oklch(1 0 0 / 0.6)'}"/>
+        <text x="${x(i)}" y="${y(p.overall) - 10}" text-anchor="middle">${p.overall}</text>
+        <text x="${x(i)}" y="${H - 4}" text-anchor="middle">${new Date(p.date + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</text>`).join('')}
+      </svg>`;
+  }
+
+  // Area cards; areas that don't apply show as "Not used"
+  document.getElementById('cats').innerHTML = CATS.map(([k, name]) => {
+    const a = D.after[k], b = D.before?.[k], diff = a != null && b != null ? a - b : null;
+    if (a == null) return `<div class="cat na reveal"><div class="head"><span class="name">${name}</span><span class="skill">sec-${k}</span></div><div class="value"><b>Not used</b></div><div class="foot"></div></div>`;
+    return `<div class="cat reveal"><div class="head"><span class="name">${name}</span><span class="skill">sec-${k}</span></div>
+      <div class="value"><b class="num">${a}</b>${diff ? `<span class="chip num${diff < 0 ? ' down' : ''}">${diff > 0 ? '+' : ''}${diff}</span>` : ''}</div>
+      <div class="track"><div class="fill" data-w="${a}" style="background:${band(a)[1]}"></div>${b != null ? `<div class="was" style="left:${b}%" data-label="was ${b}"></div>` : ''}</div><div class="foot"></div></div>`;
+  }).join('');
+
+  // Coverage: every check, grouped under the OWASP Top 10:2025
+  const checks = D.checks || [], RES = { pass: 'Pass', fixed: 'Fixed', fail: 'Open', manual: 'Manual', na: 'N/A' };
+  const ok = checks.filter(c => c.result === 'pass' || c.result === 'fixed').length;
+  document.getElementById('cov-sub').textContent = `${checks.length} checks · ${ok} pass now · ${checks.filter(c => c.result === 'fail').length} open · ${checks.filter(c => c.result === 'manual').length} need a person to confirm`;
+  document.getElementById('owasp').innerHTML = OWASP.map(([id, name]) => {
+    const c = checks.filter(x => x.owasp === id);
+    const s = !c.length ? ['Not in scope', 'var(--muted)'] : c.some(x => x.result === 'fail') ? ['Open items', 'var(--b-not)'] : c.some(x => x.result === 'manual') ? ['To confirm', 'oklch(0.55 0.13 70)'] : ['All pass', 'oklch(0.45 0.12 155)'];
+    return `<div><b>${id}</b>${name}<span class="s" style="color:${s[1]}">${s[0]}${c.length ? ` · ${c.length}` : ''}</span></div>`;
+  }).join('');
+  document.getElementById('checks').innerHTML = checks.map(c => {
+    const hide = PUBLIC && (c.result === 'fail' || c.result === 'manual'); // unconfirmed could still be open
+    return `<li><span class="res ${c.result}">${RES[c.result] || esc(c.result)}</span><span>${hide ? (c.result === 'fail' ? 'Open item' : 'Item to confirm') : esc(c.text)}<br><small>${label(c.category)}${c.owasp ? ` · ${c.owasp}` : ''}</small></span></li>`;
+  }).join('');
+
+  // Next fixes, measured numbers, changes, still open
+  document.getElementById('next').innerHTML = (D.next || []).map(n =>
+    `<li><span class="pts num">+${n.points}<small>points</small></span><span><span class="what">${PUBLIC ? label(n.category) : esc(n.text)}</span><br><span class="area">${label(n.category)}</span></span></li>`).join('');
+  if (D.metrics?.length) document.getElementById('metrics').innerHTML = D.metrics.map(([m, b, a]) => `<tr><td>${esc(m)}</td><td>${esc(b)}</td><td class="after">${esc(a)}</td></tr>`).join('');
+  else document.getElementById('metrics-card').remove();
+  const groups = CATS.map(([k, name]) => [name, (D.fixed || []).filter(f => f.category === k), D.after[k] != null ? band(D.after[k])[1] : 'var(--muted)']).filter(g => g[1].length);
+  document.getElementById('fixed-count').textContent = `${(D.fixed || []).length} fixes across ${groups.length} areas`;
+  document.getElementById('fixed').innerHTML = groups.map(([name, items, c]) =>
+    `<div class="group"><h3><i style="background:${c}"></i>${name}</h3><ul>${items.map(f => `<li>${esc(f.text)}${f.where ? ` <code>${esc(f.where)}</code>` : ''}</li>`).join('')}</ul></div>`).join('');
+  // Public view: never publish details of something still exploitable. Show severity and area only.
+  if (PUBLIC) document.getElementById('left-sub').textContent = 'Details are kept private until fixed';
+  document.getElementById('left').innerHTML = left.map(l => PUBLIC
+    ? `<li><span class="sev ${esc(l.severity)}">${esc(l.severity)}</span>${label(l.category)}</li>`
+    : `<li><span class="sev ${esc(l.severity)}">${esc(l.severity)}</span>${esc(l.text)}<br><span>${esc(l.why)}</span></li>`).join('') || '<li><span>Nothing; every finding was fixed.</span></li>';
+
+  const sc = D.scope || {};
+  document.getElementById('scope').innerHTML = [
+    ['Method', esc(sc.method || 'Code review')],
+    ['Stack', esc((D.stack || []).join(', '))],
+    ['Tested live', (sc.tested || []).length ? (PUBLIC ? `${sc.tested.length} environment${sc.tested.length > 1 ? 's' : ''} owned by the project` : `<ul>${sc.tested.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`) : 'No live tests'],
+    ['Not covered', (sc.excluded || []).length ? `<ul>${sc.excluded.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : 'Nothing noted'],
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+
+  document.getElementById('foot').innerHTML = `This report says what was checked on ${fmtDate(D.date)}${D.commit ? ` at commit ${esc(D.commit)}` : ''} and what passed. It is not a guarantee that the app can't be broken, and it goes out of date as the code changes. Made with <a href="https://github.com/ChristianCato/claude-security-skills">Claude security skills</a> · sec-review`;
+
+  // Entrance: once, on load
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelectorAll('.reveal').forEach((el, i) => setTimeout(() => el.classList.add('in'), still ? 0 : 500 + i * 50));
+    document.querySelectorAll('.cat .fill').forEach((el, i) => setTimeout(() => el.style.width = el.dataset.w + '%', still ? 0 : 700 + i * 50));
+    document.querySelectorAll('.was').forEach(el => el.style.opacity = 0.55);
+  }));
+  matchMedia('print').addEventListener('change', () => document.querySelectorAll('.cat .fill').forEach(el => el.style.width = el.dataset.w + '%'));
+</script>
+</body>
+</html>

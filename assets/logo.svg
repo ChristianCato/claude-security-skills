@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Claude security skills logo">
+  <rect width="128" height="128" rx="30" fill="#0b1f1b"/>
+  <path d="M44 58 V46 a20 20 0 0 1 40 0 V58" fill="none" stroke="#f2f6f4" stroke-width="9" stroke-linecap="round"/>
+  <rect x="34" y="58" width="60" height="44" rx="10" fill="#f2f6f4"/>
+  <path d="M52 80 l9 9 l16 -18" fill="none" stroke="#d96a3b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,128 @@
+# <img src="assets/logo.svg" alt="" width="40" align="top"> Claude security skills
+
+I build a lot of sites and tools with Claude: dashboards on Supabase, internal apps on Vercel, the odd thing that takes payments. They work. Whether they're safe is a different question, and "it works" tells you nothing about it. The holes in vibe-coded apps are nearly always the same few: a secret key shipped to the browser, a Supabase table with row-level security off, an API route that returns any record you ask for by id, a Stripe webhook nobody verifies.
+
+So I wrote the checks down as Claude Code skills. Point Claude at a project and it reads the code, lists every problem with its file and line, fixes what's safe to fix, proves the fixes against your own local or staging deployment, and scores it. At the end there's a report card you can show a client or a manager: what was checked, what passed, and what's still open.
+
+The rules lean on OWASP and the vendors' own documentation, and each skill links its sources inline. I checked them in December 2026. Platforms change, so follow the link before you build on a detail.
+
+**[See the skills and a sample report card →](https://christiancato.github.io/claude-security-skills/)**
+
+## The skills
+
+| | Skill | What it looks at |
+| --- | --- | --- |
+| **Start here** | [`sec-review`](skills/sec-review/SKILL.md) | Runs everything below in order, scores each area out of 100 before and after, and writes a report card with the next three fixes |
+| Secrets | [`sec-secrets`](skills/sec-secrets/SKILL.md) | Keys in the browser bundle (`VITE_`, `NEXT_PUBLIC_`), `.env` files and secrets in git history, what to rotate first |
+| Data | [`sec-database`](skills/sec-database/SKILL.md) | Supabase RLS on every table, policies that check the owner, `user_metadata`, views and functions that skip RLS, storage buckets, Firebase rules |
+| Identity | [`sec-auth`](skills/sec-auth/SKILL.md) | How the server decides who you are (`getClaims`, not `getSession`), sign-up, reset links, redirect URLs, sessions, MFA |
+| Identity | [`sec-access`](skills/sec-access/SKILL.md) | IDOR and roles: every query filtered by owner, admin checks on the server, mass assignment, exports and file links |
+| Input | [`sec-input`](skills/sec-input/SKILL.md) | Validation, SQL and filter injection, XSS, open redirects, SSRF, path traversal and file uploads |
+| Input | [`sec-ai`](skills/sec-ai/SKILL.md) | Model keys, prompt injection, model output rendered as HTML, tools with too much access, spend caps |
+| Edge | [`sec-headers`](skills/sec-headers/SKILL.md) | CSP built from what the page loads, HSTS, clickjacking, the rest of the headers, and CORS |
+| Edge | [`sec-abuse`](skills/sec-abuse/SKILL.md) | Rate limits, bots, forms that can spam other people, and billing alerts on every paid service |
+| Money | [`sec-payments`](skills/sec-payments/SKILL.md) | Prices set on the server, webhook signatures on the raw body, fulfilment from webhooks, idempotency |
+| Supply | [`sec-dependencies`](skills/sec-dependencies/SKILL.md) | `npm audit`, the 2025 and 2026 Next.js and React advisories, made-up package names, lockfiles, CI |
+| Privacy | [`sec-privacy`](skills/sec-privacy/SKILL.md) | UK GDPR and PECR, including the 2026 cookie exemptions, retention, personal data in logs, the privacy notice |
+| Deploy | [`sec-deploy`](skills/sec-deploy/SKILL.md) | Env vars per environment, preview deployments, debug and seed routes, source maps, cron secrets |
+| Resilience | [`sec-resilience`](skills/sec-resilience/SKILL.md) | Security logging and alerts, failing closed, backups, an incident plan, `security.txt`, SPF, DKIM and DMARC |
+| Testing | [`sec-probe`](skills/sec-probe/SKILL.md) | A small script that tests findings against your own deployment only, and refuses anything else |
+
+Each skill ends with a checklist that feeds the report card, mapped to the [OWASP Top 10:2025](https://top10.owasp.org/2025/).
+
+## sec-review: one command, a score and a report card
+
+<img src="assets/previews/report-card.png" alt="A security review report card: overall score 96, Safe to ship, thirteen area scores with before and after, and a grid of the OWASP Top 10 with what was checked under each" width="100%">
+
+`/sec-review` maps the app first: where code runs, where data comes in, which secrets it uses, and who must never see whose data. Then it runs the skills in order, starting with the ones that leak data. Each area is scored out of 100 before and after. A blocker costs 15 points and a polish item 1, and the overall score is a weighted average in which secrets, database and access control count most.
+
+The score can't hide a hole:
+
+- **Any blocker still open makes the verdict "Not ready"**, whatever the number.
+- **Any major still open caps it at "Nearly there".**
+
+| Overall | Verdict |
+| --- | --- |
+| 90–100 | Safe to ship |
+| 75–89 | Nearly there |
+| 60–74 | Needs work |
+| Below 60 | Not ready |
+
+The report card lists every check that ran, not just the failures, grouped under the OWASP Top 10, so someone reading it can see how much was looked at. It also says what wasn't covered. Open `report.html?public` for the version to share. That hides file paths and the details of anything still open, because a full list of open findings is a map for an attacker.
+
+It never says "secure". A review shows what was checked on a given commit and what passed. It isn't a penetration test, and it goes out of date as the code changes. The card says that in its footer.
+
+## sec-probe: test against your own deployment, nothing else
+
+Reading code finds most problems, and a probe proves them. `probe.mjs` is a single Node file with no dependencies. It runs four kinds of read-only check:
+
+- **`scan`** checks headers and CORS, exposed `.env` and `.git` files, public source maps, and secret keys in the JavaScript a visitor downloads.
+- **`rls`** reads one row from each Supabase table using only the public key, which shows exactly what a stranger can see.
+- **`idor`** fetches user A's record with user B's token.
+- **`rate`** checks whether login or sign-up ever says no.
+
+It refuses any host that isn't `localhost`, `*.test` or a host you name with `--allow-host`, before it sends a single request. The skill tells Claude never to point it at a site you don't own, including the APIs your app calls.
+
+```bash
+node skills/sec-probe/probe.mjs --self-test
+node skills/sec-probe/probe.mjs scan --url http://localhost:4173
+```
+
+## Tried on a real app
+
+I ran `/sec-review` on one of my own internal tools: a Vite and Supabase app with two Vercel functions and a cron job. It went from 95 to 98. It added the security headers and the probe confirmed them, it tightened the database access function, and the end-to-end tests in CI now cover the database changes.
+
+It stopped at **Nearly there**, not "Safe to ship". One thing depended on a dashboard setting that the code couldn't show, so the review left it open and asked me to check it rather than guess. That's the behaviour I want.
+
+## Install
+
+**As a plugin.** Run these inside Claude Code:
+
+```
+/plugin marketplace add ChristianCato/claude-security-skills
+/plugin install security-skills@claude-security-skills
+```
+
+**By hand.** Copy the folders into your personal skills folder so they work in every project:
+
+```bash
+git clone https://github.com/ChristianCato/claude-security-skills
+cp -r claude-security-skills/skills/* ~/.claude/skills/
+```
+
+On Windows the folder is `%USERPROFILE%\.claude\skills`. If you only want the skills in one project, copy them into that project's `.claude/skills` folder instead. Restart Claude Code afterwards so it picks them up. The probe needs Node 18 or later.
+
+## Use
+
+You don't have to name the skills. Claude loads them when a request fits:
+
+> Is this app safe to put real client data in?
+
+> Check my Supabase policies
+
+> Review the Stripe webhook before launch
+
+Or call one by name, like `/sec-database` or `/sec-headers`. For the whole set, scored, use `/sec-review`. It will ask which local or staging URL it may test, and it won't test anything else.
+
+## Make them yours
+
+Each skill is one Markdown file. Severities and weights are defaults, and the skills tell Claude to say why when it departs from them. If your team has a rule (say, every table needs an `org_id` policy, or a CSP you always start from), add it to the matching `SKILL.md` and the next review follows it.
+
+```
+claude-security-skills/
+├── skills/
+│   ├── sec-review/         SKILL.md, report-template.html
+│   ├── sec-probe/          SKILL.md, probe.mjs
+│   └── sec-*/              SKILL.md for each of the thirteen areas
+├── index.html              the page at christiancato.github.io/claude-security-skills
+├── assets/                 logo and the report card preview
+└── .claude-plugin/         plugin and marketplace manifests
+```
+
+---
+
+If a rule here is wrong, out of date, or has made something worse for you, open an issue. I'd rather know. If you've found a security problem in this repo itself, see [`security.txt`](.well-known/security.txt).
+
+These skills complement my other two repos: [claude-ui-skills](https://github.com/ChristianCato/claude-ui-skills) for how a page looks and reads, and [claude-ppc-skills](https://github.com/ChristianCato/claude-ppc-skills) for recruitment PPC.
+
+[Christian Cato](https://github.com/ChristianCato). MIT licence, so use it however you like.

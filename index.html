@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude security skills · Check it's safe before you show anyone</title>
+<meta name="description" content="Claude Code skills that review the security of websites and apps built with Claude: secrets, Supabase RLS, auth, IDOR, headers, payments, privacy and more, with a scored report card.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: oklch(0.965 0.006 160); --surface: oklch(1 0 0); --ink: oklch(0.21 0.03 175); --muted: oklch(0.48 0.02 175);
+    --faint: oklch(0.21 0.03 175 / 0.1); --accent: oklch(0.62 0.15 45); --pass: oklch(0.72 0.15 155); --fail: oklch(0.68 0.17 28);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--paper); color: var(--ink); font: 400 17px/1.55 "Hanken Grotesk", system-ui, sans-serif; }
+  a { color: inherit; }
+  .wrap { width: min(1200px, 100% - clamp(32px, 8vw, 128px)); margin: 0 auto; }
+  code, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.86em; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+  nav { display: flex; align-items: center; gap: 14px; padding: 24px 0; }
+  nav img { width: 36px; height: 36px; }
+  nav b { font-weight: 600; }
+  nav .links { margin-left: auto; display: flex; gap: 24px; font-size: 15px; align-items: center; }
+  nav .links a { text-decoration: none; color: var(--muted); }
+  nav .links a:hover { color: var(--ink); }
+  nav .gh { padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--paper) !important; }
+
+  .hero { padding: clamp(40px, 9vh, 104px) 0 clamp(56px, 10vh, 112px); display: grid; grid-template-columns: 1.05fr 1fr; gap: clamp(32px, 6vw, 88px); align-items: center; }
+  h1 { font: 400 clamp(48px, 6.6vw, 100px)/0.98 Newsreader, Georgia, serif; letter-spacing: -0.035em; }
+  h1 em { color: var(--accent); }
+  .hero p { margin-top: 26px; font-size: 20px; color: oklch(0.36 0.02 175); max-width: 36ch; }
+  .ctas { display: flex; gap: 12px; margin-top: 34px; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 16px 24px; border-radius: 14px; font: 600 17px/1 "Hanken Grotesk", sans-serif; text-decoration: none; transition: transform 0.15s; }
+  .btn:active { transform: scale(0.97); }
+  .btn.dark { background: var(--ink); color: var(--paper); }
+  .btn.light { background: var(--surface); box-shadow: 0 0 0 1px var(--faint); }
+
+  /* The terminal: a probe run, before and after */
+  .term { background: var(--ink); color: oklch(0.9 0.01 160); border-radius: 22px; padding: 22px 24px 26px; font: 400 14px/1.75 ui-monospace, "SF Mono", Menlo, Consolas, monospace; box-shadow: 0 30px 60px -30px oklch(0.21 0.03 175 / 0.55); transform: rotate(-0.8deg); }
+  .term .bar { display: flex; justify-content: space-between; color: oklch(0.65 0.02 160); font-size: 12px; margin-bottom: 14px; }
+  .term .row { display: grid; grid-template-columns: 52px 1fr; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .term .st { font-weight: 600; transition: color 0.3s; }
+  .term .st.fail { color: var(--fail); } .term .st.pass { color: var(--pass); } .term .st.warn { color: oklch(0.8 0.14 80); }
+  .term .cmd { color: oklch(0.7 0.02 160); margin-bottom: 10px; }
+  .term .note { margin-top: 14px; color: oklch(0.65 0.02 160); font-size: 12px; }
+
+  section { padding: clamp(56px, 10vh, 104px) 0; }
+  h2 { font: 400 clamp(36px, 4.4vw, 60px)/1.02 Newsreader, Georgia, serif; letter-spacing: -0.03em; max-width: 18ch; }
+  .lede { margin-top: 18px; font-size: 19px; color: oklch(0.36 0.02 175); max-width: 60ch; }
+
+  .skills { margin-top: 44px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .skill { background: var(--surface); border-radius: 18px; padding: 22px 22px 24px; text-decoration: none; display: grid; gap: 8px; align-content: start; box-shadow: 0 1px 2px oklch(0.2 0.03 175 / 0.05); transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s; }
+  .skill:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -16px oklch(0.2 0.03 175 / 0.3); }
+  .skill .k { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+  .skill b { font: 600 19px/1.2 "Hanken Grotesk", sans-serif; }
+  .skill p { font-size: 15px; color: oklch(0.4 0.02 175); }
+  .skill.start { grid-column: span 3; background: var(--ink); color: var(--paper); grid-template-columns: 1fr 1.4fr; gap: 24px; align-items: center; padding: 28px 30px; }
+  .skill.start p { color: oklch(0.85 0.015 160); font-size: 17px; }
+  .skill.start .k { color: var(--accent); }
+  .skill.start b { font-size: 30px; }
+
+  .card-shot { margin-top: 44px; border-radius: 22px; overflow: hidden; box-shadow: 0 1px 2px oklch(0.2 0.03 175 / 0.06), 0 30px 70px -30px oklch(0.2 0.03 175 / 0.35); display: block; }
+  .card-shot img { display: block; width: 100%; height: auto; }
+  .points { margin-top: 36px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .points b { display: block; font-size: 17px; margin-bottom: 6px; }
+  .points p { font-size: 15px; color: oklch(0.4 0.02 175); }
+  table { border-collapse: collapse; margin-top: 28px; font-size: 15px; }
+  td, th { padding: 10px 28px 10px 0; border-top: 1px solid var(--faint); text-align: left; }
+  th { font-weight: 500; color: var(--muted); font-size: 13px; border-top: 0; }
+
+  .probe { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 5vw, 72px); align-items: start; }
+  .probe ul { margin-top: 22px; padding: 0; display: grid; gap: 14px; }
+  .probe li { list-style: none; padding-left: 22px; position: relative; font-size: 16px; }
+  .probe li::before { content: ""; position: absolute; left: 0; top: 11px; width: 10px; height: 2px; background: var(--accent); }
+  pre { background: var(--surface); border-radius: 16px; padding: 20px 22px; overflow-x: auto; font-size: 14px; line-height: 1.7; box-shadow: 0 0 0 1px var(--faint); }
+  .refuse { margin-top: 14px; background: var(--ink); color: oklch(0.9 0.01 160); }
+  .refuse .r { color: var(--fail); }
+
+  .install { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 36px; }
+  .install h3 { font-size: 17px; margin-bottom: 10px; }
+  footer { padding: 48px 0 72px; color: var(--muted); font-size: 15px; border-top: 1px solid var(--faint); }
+
+  @media (max-width: 920px) { .hero, .probe, .install { grid-template-columns: 1fr; } .skills { grid-template-columns: 1fr 1fr; } .skill.start { grid-column: span 2; grid-template-columns: 1fr; } .points { grid-template-columns: 1fr; } .term { transform: none; } nav .links a:not(.gh) { display: none; } }
+  @media (max-width: 560px) { .skills { grid-template-columns: 1fr; } .skill.start { grid-column: span 1; } .term { font-size: 12px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <img src="assets/logo.svg" alt="">
+    <b>Claude security skills</b>
+    <div class="links">
+      <a href="#skills">Skills</a>
+      <a href="#report">Report card</a>
+      <a href="#probe">Probe</a>
+      <a href="#install">Install</a>
+      <a class="gh" href="https://github.com/ChristianCato/claude-security-skills">GitHub</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <h1>Check it's safe <em>before</em> you show anyone.</h1>
+      <p>Fifteen Claude Code skills that find the holes vibe-coded apps usually have, fix what's safe to fix, prove it against your own deployment and hand you a report card.</p>
+      <div class="ctas">
+        <a class="btn dark" href="#install">Install</a>
+        <a class="btn light" href="skills/sec-review/report-template.html">Open a sample report card</a>
+      </div>
+    </div>
+    <div class="term" aria-label="A probe run against a local build: headers and secret checks going from fail to pass">
+      <div class="bar"><span>sec-probe</span><span id="phase">before</span></div>
+      <div class="cmd">$ node probe.mjs scan --url http://localhost:4173</div>
+      <div id="rows"></div>
+      <div class="note" id="note">Run against a local production build. It refuses any host you haven't named.</div>
+    </div>
+  </header>
+</div>
+
+<section id="skills" style="background: oklch(0.94 0.008 160)">
+  <div class="wrap">
+    <h2>What it checks, in the order it checks it.</h2>
+    <p class="lede">Each skill reads the code, lists every problem with its file, line and severity, fixes what's safe, and says what it left for you and why. Every rule that depends on a source links to it: OWASP, Supabase, Vercel, Stripe, the ICO.</p>
+    <div class="skills" id="skill-grid"></div>
+  </div>
+</section>
+
+<section id="report">
+  <div class="wrap">
+    <h2>A score that can't hide a hole.</h2>
+    <p class="lede">Every area starts at 100. A blocker costs 15 points, a major 8, a minor 3 and a polish item 1. Secrets, database rules and access control weigh the most. Then two gates: an open blocker means Not ready, and an open major means Nearly there, whatever the number says.</p>
+    <a class="card-shot" href="skills/sec-review/report-template.html"><img src="assets/previews/report-card.png" alt="A sample report card for a made-up app: overall 96, Safe to ship, thirteen area scores before and after, and the OWASP Top 10 grid" loading="lazy" width="1280" height="1100"></a>
+    <div class="points">
+      <div><b>Every check, not just the failures</b><p>The card lists everything that was looked at, grouped under the OWASP Top 10:2025, so whoever reads it can see how much ground was covered.</p></div>
+      <div><b>A version that's safe to share</b><p>Add <code>?public</code> to the URL and file paths, hosts and the details of anything still open disappear. A list of open findings is a map for an attacker.</p></div>
+      <div><b>Honest about scope</b><p>It says what wasn't covered, and never calls an app secure. It shows what passed on one commit. It's not a penetration test.</p></div>
+    </div>
+    <table>
+      <thead><tr><th>Overall</th><th>Verdict</th></tr></thead>
+      <tbody><tr><td>90–100</td><td>Safe to ship</td></tr><tr><td>75–89</td><td>Nearly there</td></tr><tr><td>60–74</td><td>Needs work</td></tr><tr><td>Below 60</td><td>Not ready</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<section id="probe" style="background: oklch(0.94 0.008 160)">
+  <div class="wrap probe">
+    <div>
+      <h2>Proof, from your own deployment only.</h2>
+      <p class="lede">"RLS is on" is a claim. "The public key got no rows back from any of the nine tables" is evidence. <code>probe.mjs</code> is one Node file with no dependencies, and it only reads.</p>
+      <ul>
+        <li><b>scan</b>: headers, CORS, exposed <code>.env</code> and <code>.git</code>, public source maps and secret keys in the JavaScript visitors download</li>
+        <li><b>rls</b>: what a stranger can read from each Supabase table with the public key</li>
+        <li><b>idor</b>: whether user B can fetch user A's record</li>
+        <li><b>rate</b>: whether login or sign-up ever says no</li>
+      </ul>
+    </div>
+    <div>
+      <pre><code>node probe.mjs --self-test
+node probe.mjs scan --url http://localhost:4173
+node probe.mjs scan --url https://staging.myapp.co.uk \
+  --allow-host staging.myapp.co.uk</code></pre>
+      <pre class="refuse"><code>$ node probe.mjs scan --url https://someone-elses.site
+<span class="r">Refused:</span> someone-elses.site is not local and doesn't
+match --allow-host. Only probe deployments you own.</code></pre>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <div class="install">
+      <div><h3>As a plugin, inside Claude Code</h3><pre><code>/plugin marketplace add ChristianCato/claude-security-skills
+/plugin install security-skills@claude-security-skills</code></pre></div>
+      <div><h3>By hand, for every project</h3><pre><code>git clone https://github.com/ChristianCato/claude-security-skills
+cp -r claude-security-skills/skills/* ~/.claude/skills/</code></pre></div>
+    </div>
+    <p class="lede">Then ask "is this safe to put real data in?", or run <code>/sec-review</code>. It asks which local or staging URL it may test and won't touch anything else.</p>
+  </div>
+</section>
+
+<div class="wrap">
+  <footer>Made by <a href="https://github.com/ChristianCato">Christian Cato</a>. MIT licence. Sources checked December 2026. Also: <a href="https://github.com/ChristianCato/claude-ui-skills">claude-ui-skills</a> and <a href="https://github.com/ChristianCato/claude-ppc-skills">claude-ppc-skills</a>.</footer>
+</div>
+
+<script>
+  // ponytail: two small data arrays and plain DOM.
+  const SKILLS = [
+    ['review', 'Start here', 'sec-review', 'Maps the app, runs everything below in order, scores each area before and after, and writes the report card with the next three fixes.'],
+    ['secrets', 'Secrets', 'sec-secrets', 'Keys in the browser bundle, .env files and secrets in git history, and what to rotate first.'],
+    ['database', 'Data', 'sec-database', 'Supabase RLS on every table, policies that check the owner, views and functions that skip RLS, storage, Firebase rules.'],
+    ['auth', 'Identity', 'sec-auth', 'How the server decides who you are, sign-up, reset links, redirect URLs, sessions and MFA.'],
+    ['access', 'Identity', 'sec-access', 'IDOR and roles: every query filtered by owner, admin checks on the server, mass assignment.'],
+    ['input', 'Input', 'sec-input', 'Validation, injection, XSS, open redirects, SSRF, path traversal and file uploads.'],
+    ['ai', 'Input', 'sec-ai', 'Model keys, prompt injection, model output as HTML, tools with too much access, spend caps.'],
+    ['headers', 'Edge', 'sec-headers', 'A CSP built from what the page loads, HSTS, clickjacking and CORS.'],
+    ['abuse', 'Edge', 'sec-abuse', 'Rate limits, bots, forms that spam other people, and billing alerts.'],
+    ['payments', 'Money', 'sec-payments', 'Prices set on the server, verified webhooks, fulfilment from webhooks, idempotency.'],
+    ['dependencies', 'Supply', 'sec-dependencies', 'npm audit, the Next.js and React advisories, made-up package names, lockfiles and CI.'],
+    ['privacy', 'Privacy', 'sec-privacy', 'UK GDPR and PECR with the 2026 cookie exemptions, retention, personal data in logs.'],
+    ['deploy', 'Deploy', 'sec-deploy', 'Env vars per environment, preview deployments, debug routes, source maps, cron secrets.'],
+    ['resilience', 'Resilience', 'sec-resilience', 'Logging and alerts, failing closed, backups, an incident plan, security.txt and DMARC.'],
+    ['probe', 'Testing', 'sec-probe', 'Tests findings against your own local or staging deployment, and refuses anything else.'],
+  ];
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  document.getElementById('skill-grid').innerHTML = SKILLS.map(([k, area, name, text], i) =>
+    `<a class="skill${i ? '' : ' start'}" href="https://github.com/ChristianCato/claude-security-skills/blob/main/skills/sec-${k}/SKILL.md"><div><span class="k"><span>${area}</span>${i ? `<span>${String(i).padStart(2, '0')}</span>` : ''}</span><b>${name}</b></div><p>${esc(text)}</p></a>`).join('');
+
+  // The terminal: the same checks before and after a review
+  const ROWS = [
+    ['Content-Security-Policy', 'missing', 'set'],
+    ['X-Content-Type-Options: nosniff', '', ''],
+    ['Clickjacking protection', '', ''],
+    ['Reachable: /.env', 'HTTP 200', 'not served'],
+    ['Secret keys in client code', 'service_role JWT', 'none found'],
+    ['Anon key reads table: invoices', 'a row came back', 'no rows'],
+    ['User B fetches user A\'s invoice', 'HTTP 200', 'HTTP 404'],
+    ['Rate limit on POST /api/login', '25 accepted', '429 on the 11th'],
+  ];
+  const rows = document.getElementById('rows'), phase = document.getElementById('phase');
+  const render = after => {
+    phase.textContent = after ? 'after sec-review' : 'before';
+    rows.innerHTML = ROWS.map(([check, b, a]) => {
+      const d = after ? a : b;
+      return `<div class="row"><span class="st ${after ? 'pass' : 'fail'}">${after ? 'PASS' : 'FAIL'}</span><span>${esc(check)}${d ? ` <span style="opacity:.6">- ${esc(d)}</span>` : ''}</span></div>`;
+    }).join('');
+  };
+  render(false);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let after = false;
+    setInterval(() => { after = !after; render(after); }, 3200);
+  }
+</script>
+</body>
+</html>
