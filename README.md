@@ -27,6 +27,7 @@ The rules lean on OWASP and the vendors' own documentation, and each skill links
 | Deploy | [`sec-deploy`](skills/sec-deploy/SKILL.md) | Env vars per environment, preview deployments, debug and seed routes, source maps, cron secrets |
 | Resilience | [`sec-resilience`](skills/sec-resilience/SKILL.md) | Security logging and alerts, failing closed, backups, an incident plan, `security.txt`, SPF, DKIM and DMARC |
 | AI access | [`sec-agents`](skills/sec-agents/SKILL.md) | What Claude and other agents connected to the project could read and change: permissions, connectors, CLI logins and token scopes, whether anything reaches production without a person, secrets in notes, prompt injection |
+| Claude setup | [`sec-setup`](skills/sec-setup/SKILL.md) | The instructions Claude follows, its memory, installed skills, plugins and hooks, and the local folders: secrets or personal data in them, instructions that weaken safety or hide something, third-party code, stale copies of a project |
 | Ops | [`sec-ops`](skills/sec-ops/SKILL.md) | What would be lost if the laptop died: unpushed work, data and config that exist only locally or in a dashboard, whether a fresh clone builds, who owns the accounts |
 | Testing | [`sec-probe`](skills/sec-probe/SKILL.md) | A small script that tests findings against your own deployment only, and refuses anything else |
 
@@ -36,7 +37,7 @@ Accessibility isn't scored here, because [`ui-accessibility`](https://github.com
 
 ## sec-review: one command, a score and a report card
 
-<img src="assets/previews/report-card.png" alt="A security review report card: overall score 95, Safe to ship, fifteen area scores with before and after, and a grid of the OWASP Top 10 with what was checked under each" width="100%">
+<img src="assets/previews/report-card.png" alt="A security review report card: overall score 95, Safe to ship, sixteen area scores with before and after, and a grid of the OWASP Top 10 with what was checked under each" width="100%">
 
 `/sec-review` maps the app first: where code runs, where data comes in, which secrets it uses, and who must never see whose data. Then it runs the skills in order, starting with the ones that leak data. Each area is scored out of 100 before and after. A blocker costs 15 points and a polish item 1, and the overall score is a weighted average in which secrets, database and access control count most.
 
@@ -125,7 +126,8 @@ claude-security-skills/
 ├── skills/
 │   ├── sec-review/         SKILL.md, report-template.html
 │   ├── sec-probe/          SKILL.md, probe.mjs
-│   └── sec-*/              SKILL.md for each of the fifteen areas
+│   ├── sec-setup/          SKILL.md, scan_setup.py
+│   └── sec-*/              SKILL.md for each of the sixteen areas
 ├── index.html              the page at christiancato.github.io/claude-security-skills
 ├── assets/                 logo and the report card preview
 └── .claude-plugin/         plugin and marketplace manifests
