@@ -36,9 +36,10 @@ Be clear about what it proves. A review shows what was checked and what passed o
    11. `sec-deploy`
    12. `sec-privacy`
    13. `sec-resilience`
-   14. `sec-ops`: checks that everything the other passes changed is committed, documented and rebuildable
-   15. `sec-agents`: asks what an AI with this setup's access could do to everything the other passes protect
-   16. `sec-setup`: last, because it reviews the instructions, memory, skills and folders the whole review ran inside
+   14. `sec-simplicity`: after the fixes are in, so the clean-up covers the new code too, and a developer can check the result
+   15. `sec-ops`: checks that everything the other passes changed is committed, documented and rebuildable
+   16. `sec-agents`: asks what an AI with this setup's access could do to everything the other passes protect
+   17. `sec-setup`: last, because it reviews the instructions, memory, skills and folders the whole review ran inside
 5. **Prove the fixes.** Re-run the `sec-probe` checks that apply (`scan`, `rls`, `idor`, `rate`) against the local or staging target, and save the output as `.sec-review/probe-after.txt`. A fix to access control isn't done until the IDOR probe with two test accounts says so.
 6. **Score again** the same way.
 7. **Write the report** in chat (format at the end), **and the HTML report card** (section 4).
@@ -89,6 +90,7 @@ The floor is 0. Severity follows impact, not effort to fix. The same issue gets 
 | Privacy | 5 | `sec-privacy` |
 | Deployment | 5 | `sec-deploy` |
 | Resilience | 5 | `sec-resilience` |
+| Simple to check | 5 | `sec-simplicity` |
 | Operations | 10 | `sec-ops` |
 | AI access | 10 | `sec-agents` |
 | Claude setup | 5 | `sec-setup` |
@@ -131,8 +133,8 @@ Copy [`report-template.html`](report-template.html) from this skill's folder int
     "tested": ["http://localhost:5173"],
     "excluded": ["Supabase dashboard settings not visible in code", "A manual penetration test"]
   },
-  "before": { "secrets": 40, "database": 25, "access": 54, "auth": 78, "input": 82, "ai": null, "headers": 47, "abuse": 60, "payments": null, "dependencies": 73, "privacy": 66, "deploy": 62, "resilience": 55, "ops": 60, "agents": 45, "setup": 70 },
-  "after":  { "secrets": 100, "database": 97, "access": 100, "auth": 94, "input": 97, "ai": null, "headers": 95, "abuse": 89, "payments": null, "dependencies": 97, "privacy": 89, "deploy": 92, "resilience": 82, "ops": 89, "agents": 92, "setup": 94 },
+  "before": { "secrets": 40, "database": 25, "access": 54, "auth": 78, "input": 82, "ai": null, "headers": 47, "abuse": 60, "payments": null, "dependencies": 73, "privacy": 66, "deploy": 62, "resilience": 55, "simplicity": 64, "ops": 60, "agents": 45, "setup": 70 },
+  "after":  { "secrets": 100, "database": 97, "access": 100, "auth": 94, "input": 97, "ai": null, "headers": 95, "abuse": 89, "payments": null, "dependencies": 97, "privacy": 89, "deploy": 92, "resilience": 82, "simplicity": 97, "ops": 89, "agents": 92, "setup": 94 },
   "metrics": [ ["Tables with RLS off", "4", "0"], ["Secrets in client bundle", "2", "0"] ],
   "checks": [ { "category": "database", "owasp": "A01", "text": "RLS enabled on every exposed table", "result": "fixed" } ],
   "fixed": [ { "category": "secrets", "text": "service_role key moved server-side", "where": "src/lib/admin.ts:3" } ],
@@ -142,7 +144,7 @@ Copy [`report-template.html`](report-template.html) from this skill's folder int
 }
 ```
 
-- Area keys are `secrets`, `database`, `access`, `auth`, `input`, `ai`, `headers`, `abuse`, `payments`, `dependencies`, `privacy`, `deploy`, `resilience`, `ops`, `agents` and `setup`. Use `null` for an area that doesn't apply.
+- Area keys are `secrets`, `database`, `access`, `auth`, `input`, `ai`, `headers`, `abuse`, `payments`, `dependencies`, `privacy`, `deploy`, `resilience`, `simplicity`, `ops`, `agents` and `setup`. Use `null` for an area that doesn't apply.
 - `checks` is the coverage list people will read. Include every check from each skill's checklist that applies, not only the failures, so the card shows the breadth of what was looked at. `result` is `pass`, `fixed`, `fail` (still open), `manual` (needs a person to confirm, such as a dashboard setting) or `na`. `owasp` is the [OWASP Top 10:2025](https://top10.owasp.org/2025/) category; each skill's checklist gives it.
 - `left` items carry a `severity`, which drives the gates.
 - Leave `before` out if there was no before pass.

@@ -23,8 +23,8 @@
     "tested": ["http://localhost:5173", "https://staging.northline.example"],
     "excluded": ["Supabase dashboard settings not visible in code", "Third-party services (Stripe, Resend) beyond how this app calls them", "A manual penetration test"]
   },
-  "before": { "secrets": 40, "database": 25, "access": 54, "auth": 78, "input": 82, "ai": null, "headers": 47, "abuse": 60, "payments": 70, "dependencies": 73, "privacy": 66, "deploy": 62, "resilience": 55, "ops": 60, "agents": 45, "setup": 70 },
-  "after":  { "secrets": 100, "database": 97, "access": 100, "auth": 94, "input": 97, "ai": null, "headers": 95, "abuse": 89, "payments": 100, "dependencies": 97, "privacy": 97, "deploy": 92, "resilience": 82, "ops": 89, "agents": 92, "setup": 94 },
+  "before": { "secrets": 40, "database": 25, "access": 54, "auth": 78, "input": 82, "ai": null, "headers": 47, "abuse": 60, "payments": 70, "dependencies": 73, "privacy": 66, "deploy": 62, "resilience": 55, "simplicity": 64, "ops": 60, "agents": 45, "setup": 70 },
+  "after":  { "secrets": 100, "database": 97, "access": 100, "auth": 94, "input": 97, "ai": null, "headers": 95, "abuse": 89, "payments": 100, "dependencies": 97, "privacy": 97, "deploy": 92, "resilience": 82, "simplicity": 97, "ops": 89, "agents": 92, "setup": 94 },
   "metrics": [ ["Tables with RLS off", "4", "0"], ["Secrets in client bundle", "2", "0"], ["npm audit high or critical", "5", "0"], ["Security headers present", "1 of 6", "6 of 6"] ],
   "checks": [
     { "category": "secrets", "owasp": "A04", "text": "No secret keys in the client bundle", "result": "fixed" },
@@ -41,6 +41,8 @@
     { "category": "privacy", "owasp": "", "text": "Analytics waits for consent", "result": "fail" },
     { "category": "deploy", "owasp": "A02", "text": "Preview deployments require login", "result": "pass" },
     { "category": "resilience", "owasp": "A09", "text": "Failed logins and permission errors are logged", "result": "manual" },
+    { "category": "simplicity", "owasp": "A06", "text": "Getting the user and checking access each live in one place", "result": "fixed" },
+    { "category": "simplicity", "owasp": "A02", "text": "No unused routes still deployed", "result": "fixed" },
     { "category": "ops", "owasp": "A08", "text": "Production can be rebuilt from the remote alone", "result": "fixed" },
     { "category": "ops", "owasp": "", "text": "No business data only on one laptop", "result": "pass" },
     { "category": "agents", "owasp": "A01", "text": "No agent can push to main or deploy to production without a person approving", "result": "fixed" },
@@ -55,6 +57,7 @@
   ],
   "left": [
     { "category": "database", "severity": "minor", "text": "The avatars storage bucket lets anyone list file names", "why": "Owner checking whether the mobile app relies on listing" },
+    { "category": "simplicity", "severity": "minor", "text": "Dashboard.tsx is 1,240 lines doing data, state and rendering", "why": "Owner wants to split it after the next release" },
     { "category": "privacy", "severity": "minor", "text": "Analytics loads before the cookie banner choice", "why": "Owner is choosing a consent tool" },
     { "category": "resilience", "severity": "minor", "text": "No alert on spikes in failed logins", "why": "Needs a logging service the owner hasn't picked" }
   ],
@@ -99,6 +102,19 @@
         { "severity": "blocker", "points": 15, "status": "fixed", "text": "The admin page checked the role in the browser only; the API behind it didn't", "where": "api/admin/users.ts:8" },
         { "severity": "major", "points": 8, "status": "fixed", "text": "PATCH /api/profile accepted a role field, so anyone could make themselves an admin", "where": "api/profile.ts:14" },
         { "severity": "major", "points": 8, "status": "fixed", "text": "The export took user_id from the query string instead of the session", "where": "api/export.ts:6" }
+      ]
+    },
+    "simplicity": {
+      "summary": "The owner check was copied into eleven API routes and one copy compared the wrong field. It now lives in one function, and 23 unused files, 9 unused packages and an old admin route are gone. A developer can follow the auth and access code in one sitting.",
+      "looked_at": ["Unused files, exports and packages (knip)", "Copied blocks of code (jscpd)", "The twenty biggest files", "Where the app gets the signed-in user and checks access, read by hand", "Comments, debug logging and TODOs"],
+      "deductions": [
+        { "severity": "minor", "points": 3, "status": "open", "text": "Dashboard.tsx is 1,240 lines that fetch data, hold state, calculate and render", "where": "src/pages/Dashboard.tsx" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": "The owner check was copied into 11 API routes; the export route compared the wrong field", "where": "api/export.ts:9", "snippet": "// before, in api/export.ts\nif (row.created_by !== user.id) return res.status(404).end()\n// the other 10 copies check row.user_id\n// after, in every route\nawait requireOwner(user, row)   // lib/auth.ts" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": "api/admin-old.ts was unused but still deployed at /api/admin-old", "where": "api/admin-old.ts" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": "Three different ways of getting the signed-in user across nine routes; now one getUser() helper", "where": "lib/auth.ts" },
+        { "severity": "minor", "points": 3, "status": "fixed", "text": "9 packages nothing imported, including three date libraries", "where": "package.json" },
+        { "severity": "minor", "points": 3, "status": "fixed", "text": "23 unused files, including InvoiceList-old.tsx and a test page in the build" },
+        { "severity": "minor", "points": 3, "status": "fixed", "text": "Two Supabase server clients created in different ways", "where": "src/lib/supabase.ts" }
       ]
     },
     "privacy": {
@@ -342,7 +358,7 @@
     ['secrets', 'Secrets', 15], ['database', 'Database', 15], ['access', 'Access control', 15],
     ['auth', 'Authentication', 10], ['input', 'Input and uploads', 10], ['ai', 'AI features', 5],
     ['headers', 'Headers and CORS', 5], ['abuse', 'Abuse and limits', 5], ['payments', 'Payments', 5],
-    ['dependencies', 'Dependencies', 5], ['privacy', 'Privacy', 5], ['deploy', 'Deployment', 5], ['resilience', 'Resilience', 5], ['ops', 'Operations', 10], ['agents', 'AI access', 10], ['setup', 'Claude setup', 5],
+    ['dependencies', 'Dependencies', 5], ['privacy', 'Privacy', 5], ['deploy', 'Deployment', 5], ['resilience', 'Resilience', 5], ['simplicity', 'Simple to check', 5], ['ops', 'Operations', 10], ['agents', 'AI access', 10], ['setup', 'Claude setup', 5],
   ];
   const OWASP = [['A01', 'Broken Access Control'], ['A02', 'Security Misconfiguration'], ['A03', 'Software Supply Chain Failures'], ['A04', 'Cryptographic Failures'], ['A05', 'Injection'], ['A06', 'Insecure Design'], ['A07', 'Authentication Failures'], ['A08', 'Software or Data Integrity Failures'], ['A09', 'Security Logging and Alerting Failures'], ['A10', 'Mishandling of Exceptional Conditions']];
   const applies = s => CATS.filter(([k]) => s && s[k] != null);

@@ -92,14 +92,14 @@
   .perch { position: relative; }
   .mascot { position: absolute; width: 132px; top: -118px; right: 84px; z-index: 2; pointer-events: none; }
   @media (max-width: 920px) { .mascot { width: 104px; top: -92px; } }
-  .demos { margin-top: 44px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .demo { background: var(--surface); border-radius: 18px; overflow: hidden; text-decoration: none; display: grid; box-shadow: 0 1px 2px oklch(0.2 0.03 175 / 0.05); transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s; }
-  .demo:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -16px oklch(0.2 0.03 175 / 0.3); }
-  .demo img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; object-position: top; border-bottom: 1px solid var(--faint); }
-  .demo div { padding: 18px 20px 22px; }
-  .demo b { font-size: 18px; } .demo p { margin-top: 6px; font-size: 15px; color: oklch(0.4 0.02 175); }
-  @media (max-width: 920px) { .demos { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 560px) { .demos { grid-template-columns: 1fr; } }
+  /* Day to day: what to ask, and which skills it runs */
+  table.t { width: 100%; border-collapse: collapse; margin-top: 32px; font-size: 15px; background: var(--surface); border-radius: 18px; overflow: hidden; box-shadow: 0 1px 2px oklch(0.2 0.03 200 / 0.05); }
+  table.t th, table.t td { text-align: left; padding: 14px 18px; border-top: 1px solid var(--faint); vertical-align: top; }
+  table.t th { font-size: 13px; font-weight: 600; color: var(--muted); border-top: 0; }
+  table.t td:first-child { font-weight: 600; width: 26%; }
+  table.t td:last-child { width: 24%; color: var(--muted); }
+  table.t code { font: 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  @media (max-width: 720px) { table.t td:first-child, table.t td:last-child { width: auto; } table.t th, table.t td { padding: 12px; } }
 </style>
 </head>
 <body>
@@ -109,9 +109,9 @@
     <b>Claude security skills</b>
     <div class="links">
       <a href="#skills">Skills</a>
+      <a href="#day">Day to day</a>
       <a href="#report">Report card</a>
       <a href="#probe">Probe</a>
-      <a href="#demos">Try it</a>
       <a href="#install">Install</a>
       <a class="gh" href="https://github.com/ChristianCato/claude-security-skills">GitHub</a>
     </div>
@@ -120,7 +120,7 @@
   <header class="hero">
     <div>
       <h1>Check it's safe <em>before</em> you show anyone.</h1>
-      <p>Eighteen Claude Code skills that find the holes vibe-coded apps usually have, fix what's safe to fix, prove it against your own deployment and hand you a report card.</p>
+      <p>Nineteen Claude Code skills that find the holes vibe-coded apps usually have, fix what's safe to fix, prove it against your own deployment and hand you a report card.</p>
       <div class="ctas">
         <a class="btn dark" href="#install">Install</a>
         <a class="btn light" href="skills/sec-review/report-template.html">Open a sample report card</a>
@@ -143,11 +143,34 @@
   </div>
 </section>
 
+<section id="day">
+  <div class="wrap">
+    <h2>Day to day.</h2>
+    <p class="lede">You don't have to name the skills; Claude picks them when a request fits. You don't need to be a developer either. Some of the jobs they cover:</p>
+    <table class="t">
+      <thead><tr><th>When</th><th>Ask Claude</th><th>Runs</th></tr></thead>
+      <tbody>
+        <tr><td>Before you share a link or put real data in</td><td>"Is this safe to put real data in?"</td><td><code>/sec-review</code></td></tr>
+        <tr><td>Adding sign-in or user accounts</td><td>"Check how sign-in and permissions work, and that users can't see each other's data."</td><td><code>sec-auth</code>, <code>sec-access</code></td></tr>
+        <tr><td>Building on Supabase</td><td>"Check my Supabase tables and policies."</td><td><code>sec-database</code></td></tr>
+        <tr><td>Taking payments</td><td>"Check the Stripe integration."</td><td><code>sec-payments</code></td></tr>
+        <tr><td>Adding an AI feature</td><td>"Check the chatbot can't be talked into leaking data or running up a bill."</td><td><code>sec-ai</code>, <code>sec-abuse</code></td></tr>
+        <tr><td>A key might have leaked</td><td>"I pasted a key into the code last week. What do I rotate?"</td><td><code>sec-secrets</code></td></tr>
+        <tr><td>Handing the code to a developer, or it feels bloated</td><td>"Make this code simple enough for a developer to check."</td><td><code>sec-simplicity</code></td></tr>
+        <tr><td>Connecting Claude to GitHub, Vercel or Supabase</td><td>"What could Claude change with this setup?"</td><td><code>sec-agents</code>, <code>sec-setup</code></td></tr>
+        <tr><td>Someone leaves, or a laptop dies</td><td>"What would we lose if this laptop died tomorrow?"</td><td><code>sec-ops</code></td></tr>
+        <tr><td>A scanner or a client flags missing headers</td><td>"Fix the security headers."</td><td><code>sec-headers</code></td></tr>
+        <tr><td>Anything live, once a month</td><td><code>/sec-review</code> again, to see the trend</td><td>All of them</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
 <section id="report">
   <div class="wrap">
     <h2>A score that can't hide a hole.</h2>
     <p class="lede">Click any area on the card for a plain-English breakdown: what was looked at, each deduction with its points, and the code it came from. Every area starts at 100. A blocker costs 15 points, a major 8, a minor 3 and a polish item 1. Secrets, database rules and access control weigh the most. Then two gates: an open blocker means Not ready, and an open major means Nearly there, whatever the number says.</p>
-    <a class="card-shot" href="skills/sec-review/report-template.html"><img src="assets/previews/report-card.png" alt="A sample report card for a made-up app: overall 95, Safe to ship, sixteen area scores before and after, and the OWASP Top 10 grid" loading="lazy" width="1280" height="1100"></a>
+    <a class="card-shot" href="skills/sec-review/report-template.html"><img src="assets/previews/report-card.png" alt="A sample report card for a made-up app: overall 95, Safe to ship, seventeen area scores before and after, and the OWASP Top 10 grid" loading="lazy" width="1280" height="1250"></a>
     <div class="points">
       <div><b>Every check, not just the failures</b><p>The card lists everything that was looked at, grouped under the OWASP Top 10:2025, so whoever reads it can see how much ground was covered.</p></div>
       <div><b>A version that's safe to share</b><p>Add <code>?public</code> to the URL and file paths, hosts and the details of anything still open disappear. A list of open findings is a map for an attacker.</p></div>
@@ -180,18 +203,6 @@ node probe.mjs scan --url https://staging.myapp.co.uk \
       <pre class="refuse"><code>$ node probe.mjs scan --url https://someone-elses.site
 <span class="r">Refused:</span> someone-elses.site is not local and doesn't
 match --allow-host. Only probe deployments you own.</code></pre>
-    </div>
-  </div>
-</section>
-
-<section id="demos">
-  <div class="wrap">
-    <h2>Try it.</h2>
-    <p class="lede">Working examples of what the skills look for, with made-up data. Each is one HTML file with no libraries, and nothing leaves the page. The sample report card above is live too: click any area for why it scored what it did.</p>
-    <div class="demos">
-      <a class="demo" href="demos/rls.html"><img src="assets/previews/demo-rls.png" alt="A Supabase invoices table returning every row to a stranger because RLS is off" loading="lazy" width="1200" height="800"><div><b>Row level security</b><p>Pick who is asking and which policy the table has, and see which invoices the public key gets back.</p></div></a>
-      <a class="demo" href="demos/idor.html"><img src="assets/previews/demo-idor.png" alt="An API returning Asha's invoice to Ben, with the handler code beside it" loading="lazy" width="1200" height="800"><div><b>An IDOR, as user B</b><p>Signed in as Ben, ask the API for someone else's invoice, before and after the owner check.</p></div></a>
-      <a class="demo" href="demos/probe-replay.html"><img src="assets/previews/demo-probe-replay.png" alt="A terminal replay of probe.mjs with failing checks and an explanation of the served .env file" loading="lazy" width="1200" height="800"><div><b>A probe run, replayed</b><p>A recorded sec-probe run against localhost, before and after a review. Click a line for what it means.</p></div></a>
     </div>
   </div>
 </section>
@@ -229,6 +240,7 @@ cp -r claude-security-skills/skills/* ~/.claude/skills/</code></pre></div>
     ['dependencies', 'Supply', 'sec-dependencies', 'npm audit, the Next.js and React advisories, made-up package names, lockfiles and CI.'],
     ['privacy', 'Privacy', 'sec-privacy', 'UK GDPR and PECR with the 2026 cookie exemptions, retention, personal data in logs.'],
     ['deploy', 'Deploy', 'sec-deploy', 'Env vars per environment, preview deployments, debug routes, source maps, cron secrets.'],
+    ['simplicity', 'Simple to check', 'sec-simplicity', 'Whether a developer could read and check it: dead code, unused packages, security checks copied in several places, files too big to follow.'],
     ['resilience', 'Resilience', 'sec-resilience', 'Logging and alerts, failing closed, backups, an incident plan, security.txt and DMARC.'],
     ['agents', 'AI access', 'sec-agents', 'What Claude and other agents connected to the project could read and change, and what stops them.'],
     ['setup', 'Claude setup', 'sec-setup', 'Instructions, memory, skills, hooks and local folders: secrets, hidden instructions, third-party code, stale copies.'],

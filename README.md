@@ -2,11 +2,11 @@
 
 # <img src="assets/logo.svg" alt="" width="40" align="top"> Claude security skills
 
-I build a lot of sites and tools with Claude: dashboards on Supabase, internal apps on Vercel, the odd thing that takes payments. They work. Whether they're safe is a different question, and "it works" tells you nothing about it. The holes in vibe-coded apps are nearly always the same few: a secret key shipped to the browser, a Supabase table with row-level security off, an API route that returns any record you ask for by id, a Stripe webhook nobody verifies.
+For anyone building sites and tools with Claude: dashboards on Supabase, internal apps on Vercel, anything that takes payments. They usually work. Whether they're safe is a different question, and "it works" tells you nothing about it. The holes in vibe-coded apps are nearly always the same few: a secret key shipped to the browser, a Supabase table with row-level security off, an API route that returns any record you ask for by id, a Stripe webhook nobody verifies.
 
-So I wrote the checks down as Claude Code skills. Point Claude at a project and it reads the code, lists every problem with its file and line, fixes what's safe to fix, proves the fixes against your own local or staging deployment, and scores it. At the end there's a report card you can show a client or a manager: what was checked, what passed, and what's still open.
+These skills are those checks, written for Claude Code. You don't need to be a developer to use them. Point Claude at a project and it reads the code, lists every problem with its file and line, fixes what's safe to fix, proves the fixes against your own local or staging deployment, and scores it. At the end there's a report card you can show a client or a manager: what was checked, what passed, and what's still open.
 
-The rules lean on OWASP and the vendors' own documentation, and each skill links its sources inline. I checked them in December 2026. Platforms change, so follow the link before you build on a detail.
+The rules lean on OWASP and the vendors' own documentation, and each skill links its sources inline. They were checked in December 2026. Platforms change, so follow the link before you build on a detail.
 
 **[See the skills and a sample report card →](https://christiancato.github.io/claude-security-skills/)**
 
@@ -27,6 +27,7 @@ The rules lean on OWASP and the vendors' own documentation, and each skill links
 | Supply | [`sec-dependencies`](skills/sec-dependencies/SKILL.md) | `npm audit`, the 2025 and 2026 Next.js and React advisories, made-up package names, lockfiles, CI |
 | Privacy | [`sec-privacy`](skills/sec-privacy/SKILL.md) | UK GDPR and PECR, including the 2026 cookie exemptions, retention, personal data in logs, the privacy notice |
 | Deploy | [`sec-deploy`](skills/sec-deploy/SKILL.md) | Env vars per environment, preview deployments, debug and seed routes, source maps, cron secrets |
+| Simple to check | [`sec-simplicity`](skills/sec-simplicity/SKILL.md) | Whether a developer could read and check the code: dead code and old copies, unused packages, security checks copied in several places, files too big to follow, AI leftovers in comments and logs |
 | Resilience | [`sec-resilience`](skills/sec-resilience/SKILL.md) | Security logging and alerts, failing closed, backups, an incident plan, `security.txt`, SPF, DKIM and DMARC |
 | AI access | [`sec-agents`](skills/sec-agents/SKILL.md) | What Claude and other agents connected to the project could read and change: permissions, connectors, CLI logins and token scopes, whether anything reaches production without a person, secrets in notes, prompt injection |
 | Claude setup | [`sec-setup`](skills/sec-setup/SKILL.md) | The instructions Claude follows, its memory, installed skills, plugins and hooks, and the local folders: secrets or personal data in them, instructions that weaken safety or hide something, third-party code, stale copies of a project |
@@ -35,11 +36,29 @@ The rules lean on OWASP and the vendors' own documentation, and each skill links
 
 Each skill ends with a checklist that feeds the report card, mapped to the [OWASP Top 10:2025](https://top10.owasp.org/2025/).
 
-Accessibility isn't scored here, because [`ui-accessibility`](https://github.com/ChristianCato/claude-ui-skills/blob/main/skills/ui-accessibility/SKILL.md) in my UI repo already does it properly. If it's installed, `/sec-review` offers to run it afterwards and adds its score to the report.
+Accessibility isn't scored here, because [`ui-accessibility`](https://github.com/ChristianCato/claude-ui-skills/blob/main/skills/ui-accessibility/SKILL.md) in claude-ui-skills already does it properly. If it's installed, `/sec-review` offers to run it afterwards and adds its score to the report.
+
+## Day to day
+
+You don't have to name the skills; Claude picks them when a request fits. Some of the jobs they cover:
+
+| When | Ask Claude | Runs |
+| --- | --- | --- |
+| Before you share a link or put real data in | "Is this safe to put real data in?" | `/sec-review` |
+| Adding sign-in or user accounts | "Check how sign-in and permissions work, and that users can't see each other's data." | `sec-auth`, `sec-access` |
+| Building on Supabase | "Check my Supabase tables and policies." | `sec-database` |
+| Taking payments | "Check the Stripe integration." | `sec-payments` |
+| Adding an AI feature | "Check the chatbot can't be talked into leaking data or running up a bill." | `sec-ai`, `sec-abuse` |
+| A key might have leaked | "I pasted a key into the code last week. What do I rotate?" | `sec-secrets` |
+| Handing the code to a developer, or it feels bloated | "Make this code simple enough for a developer to check." | `sec-simplicity` |
+| Connecting Claude to GitHub, Vercel or Supabase | "What could Claude change with this setup?" | `sec-agents`, `sec-setup` |
+| Someone leaves, or a laptop dies | "What would we lose if this laptop died tomorrow?" | `sec-ops` |
+| A scanner or a client flags missing headers | "Fix the security headers." | `sec-headers` |
+| Anything live, once a month | `/sec-review` again, to see the trend | All of them |
 
 ## sec-review: one command, a score and a report card
 
-<img src="assets/previews/report-card.png" alt="A security review report card: overall score 95, Safe to ship, sixteen area scores with before and after, and a grid of the OWASP Top 10 with what was checked under each" width="100%">
+<img src="assets/previews/report-card.png" alt="A security review report card: overall score 95, Safe to ship, seventeen area scores with before and after, and a grid of the OWASP Top 10 with what was checked under each" width="100%">
 
 `/sec-review` maps the app first: where code runs, where data comes in, which secrets it uses, and who must never see whose data. Then it runs the skills in order, starting with the ones that leak data. Each area is scored out of 100 before and after. A blocker costs 15 points and a polish item 1, and the overall score is a weighted average in which secrets, database and access control count most.
 
@@ -65,7 +84,7 @@ People building with Claude usually have far more connected than the app itself:
 
 `sec-agents` first works out what it can check on your machine. That means the Claude Code settings, the connectors in the session, and whether `gh`, `vercel` or `supabase` are installed and logged in. It uses them only to read: who am I, which scopes, which branches are protected. It never deploys, pushes or sends anything to "test" access. Then it maps every route an agent has into your code and data, and ends with plain sentences about what an agent could do today and after the fixes. For example: "push to `main`, which deploys to production, with no review" or "run any SQL on the production database through the connector".
 
-When I ran it on my own machine, the first finding was that GitHub Free doesn't allow branch protection on private repos. Every private repo that Vercel deploys from `main` was one agent push away from production.
+On the first real setup it was run on, the first finding was that GitHub Free doesn't allow branch protection on private repos. Every private repo that Vercel deploys from `main` was one agent push away from production.
 
 ## sec-probe: test against your own deployment, nothing else
 
@@ -85,9 +104,9 @@ node skills/sec-probe/probe.mjs scan --url http://localhost:4173
 
 ## Tried on a real app
 
-I ran `/sec-review` on one of my own internal tools: a Vite and Supabase app with two Vercel functions and a cron job. It went from 95 to 98. It added the security headers and the probe confirmed them, it tightened the database access function, and the end-to-end tests in CI now cover the database changes.
+`/sec-review` was tried on a real internal tool: a Vite and Supabase app with two Vercel functions and a cron job. It went from 95 to 98. It added the security headers and the probe confirmed them, it tightened the database access function, and the end-to-end tests in CI now cover the database changes.
 
-It stopped at **Nearly there**, not "Safe to ship". One thing depended on a dashboard setting that the code couldn't show, so the review left it open and asked me to check it rather than guess. That's the behaviour I want.
+It stopped at **Nearly there**, not "Safe to ship". One thing depended on a dashboard setting that the code couldn't show, so the review left it open and asked the owner to check it rather than guess. That's the behaviour you want.
 
 ## Install
 
@@ -129,17 +148,16 @@ claude-security-skills/
 │   ├── sec-review/         SKILL.md, report-template.html
 │   ├── sec-probe/          SKILL.md, probe.mjs
 │   ├── sec-setup/          SKILL.md, scan_setup.py
-│   └── sec-*/              SKILL.md for each of the sixteen areas
+│   └── sec-*/              SKILL.md for each of the seventeen areas
 ├── index.html              the page at christiancato.github.io/claude-security-skills
-├── demos/                  RLS, IDOR and probe replay demos, one HTML file each
 ├── assets/                 logo, mascot and previews
 └── .claude-plugin/         plugin and marketplace manifests
 ```
 
 ---
 
-If a rule here is wrong, out of date, or has made something worse for you, open an issue. I'd rather know. If you've found a security problem in this repo itself, see [`security.txt`](.well-known/security.txt).
+If a rule here is wrong, out of date, or has made something worse for you, open an issue. If you've found a security problem in this repo itself, see [`security.txt`](.well-known/security.txt).
 
-These skills complement my other two repos: [claude-ui-skills](https://github.com/ChristianCato/claude-ui-skills) for how a page looks and reads, and [claude-ppc-skills](https://github.com/ChristianCato/claude-ppc-skills) for recruitment PPC.
+These skills sit alongside three other repos: [claude-ui-skills](https://github.com/ChristianCato/claude-ui-skills) for how a page looks and reads, [claude-qa-skills](https://github.com/ChristianCato/claude-qa-skills) for whether it works and the numbers are right, and [claude-ppc-skills](https://github.com/ChristianCato/claude-ppc-skills) for recruitment PPC.
 
 [Christian Cato](https://github.com/ChristianCato). MIT licence, so use it however you like.

@@ -144,7 +144,7 @@ Leave `owasp` empty for checks with no Top 10:2025 category.
 - User CLAUDE.md: 1 file, 12 lines · Memory: 24 folders, 121 files · Skills: 65 (52 own, 13 third-party) · Plugins: 6 · Hooks: 1 (context guard, local only)
 
 ### Found
-- [Major] Two copies of the planning tool: Code/rac-tools-new (July, no git) and the live repo; the old copy is missing a function the live one has
+- [Major] Two copies of the planning tool: Code/planner-new (July, no git) and the live repo; the old copy is missing a function the live one has
 - [Minor] 24 memory folders, 9 of them for one-off scratch workspaces
 - [Minor] no-ai-tells installed both as a skill and as a plugin
 
@@ -154,6 +154,6 @@ Leave `owasp` empty for checks with no Top 10:2025 category.
 - Image-generation skill calls the official image APIs with keys from env vars
 
 ### Suggested (owner to decide)
-- Rename Code/rac-tools-new to rac-tools-snapshot-2026-07 or archive it
+- Rename Code/planner-new to planner-snapshot-2026-07 or archive it
 - Prune scratch-workspace memory folders older than a month
 ```
