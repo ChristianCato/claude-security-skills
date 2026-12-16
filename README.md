@@ -26,13 +26,16 @@ The rules lean on OWASP and the vendors' own documentation, and each skill links
 | Privacy | [`sec-privacy`](skills/sec-privacy/SKILL.md) | UK GDPR and PECR, including the 2026 cookie exemptions, retention, personal data in logs, the privacy notice |
 | Deploy | [`sec-deploy`](skills/sec-deploy/SKILL.md) | Env vars per environment, preview deployments, debug and seed routes, source maps, cron secrets |
 | Resilience | [`sec-resilience`](skills/sec-resilience/SKILL.md) | Security logging and alerts, failing closed, backups, an incident plan, `security.txt`, SPF, DKIM and DMARC |
+| Ops | [`sec-ops`](skills/sec-ops/SKILL.md) | What would be lost if the laptop died: unpushed work, data and config that exist only locally or in a dashboard, whether a fresh clone builds, who owns the accounts |
 | Testing | [`sec-probe`](skills/sec-probe/SKILL.md) | A small script that tests findings against your own deployment only, and refuses anything else |
 
 Each skill ends with a checklist that feeds the report card, mapped to the [OWASP Top 10:2025](https://top10.owasp.org/2025/).
 
+Accessibility isn't scored here, because [`ui-accessibility`](https://github.com/ChristianCato/claude-ui-skills/blob/main/skills/ui-accessibility/SKILL.md) in my UI repo already does it properly. If it's installed, `/sec-review` offers to run it afterwards and adds its score to the report.
+
 ## sec-review: one command, a score and a report card
 
-<img src="assets/previews/report-card.png" alt="A security review report card: overall score 96, Safe to ship, thirteen area scores with before and after, and a grid of the OWASP Top 10 with what was checked under each" width="100%">
+<img src="assets/previews/report-card.png" alt="A security review report card: overall score 95, Safe to ship, fourteen area scores with before and after, and a grid of the OWASP Top 10 with what was checked under each" width="100%">
 
 `/sec-review` maps the app first: where code runs, where data comes in, which secrets it uses, and who must never see whose data. Then it runs the skills in order, starting with the ones that leak data. Each area is scored out of 100 before and after. A blocker costs 15 points and a polish item 1, and the overall score is a weighted average in which secrets, database and access control count most.
 
@@ -113,7 +116,7 @@ claude-security-skills/
 ├── skills/
 │   ├── sec-review/         SKILL.md, report-template.html
 │   ├── sec-probe/          SKILL.md, probe.mjs
-│   └── sec-*/              SKILL.md for each of the thirteen areas
+│   └── sec-*/              SKILL.md for each of the fourteen areas
 ├── index.html              the page at christiancato.github.io/claude-security-skills
 ├── assets/                 logo and the report card preview
 └── .claude-plugin/         plugin and marketplace manifests

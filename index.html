@@ -106,7 +106,7 @@
   <header class="hero">
     <div>
       <h1>Check it's safe <em>before</em> you show anyone.</h1>
-      <p>Fifteen Claude Code skills that find the holes vibe-coded apps usually have, fix what's safe to fix, prove it against your own deployment and hand you a report card.</p>
+      <p>Sixteen Claude Code skills that find the holes vibe-coded apps usually have, fix what's safe to fix, prove it against your own deployment and hand you a report card.</p>
       <div class="ctas">
         <a class="btn dark" href="#install">Install</a>
         <a class="btn light" href="skills/sec-review/report-template.html">Open a sample report card</a>
@@ -133,7 +133,7 @@
   <div class="wrap">
     <h2>A score that can't hide a hole.</h2>
     <p class="lede">Every area starts at 100. A blocker costs 15 points, a major 8, a minor 3 and a polish item 1. Secrets, database rules and access control weigh the most. Then two gates: an open blocker means Not ready, and an open major means Nearly there, whatever the number says.</p>
-    <a class="card-shot" href="skills/sec-review/report-template.html"><img src="assets/previews/report-card.png" alt="A sample report card for a made-up app: overall 96, Safe to ship, thirteen area scores before and after, and the OWASP Top 10 grid" loading="lazy" width="1280" height="1100"></a>
+    <a class="card-shot" href="skills/sec-review/report-template.html"><img src="assets/previews/report-card.png" alt="A sample report card for a made-up app: overall 95, Safe to ship, fourteen area scores before and after, and the OWASP Top 10 grid" loading="lazy" width="1280" height="1100"></a>
     <div class="points">
       <div><b>Every check, not just the failures</b><p>The card lists everything that was looked at, grouped under the OWASP Top 10:2025, so whoever reads it can see how much ground was covered.</p></div>
       <div><b>A version that's safe to share</b><p>Add <code>?public</code> to the URL and file paths, hosts and the details of anything still open disappear. A list of open findings is a map for an attacker.</p></div>
@@ -204,6 +204,7 @@ cp -r claude-security-skills/skills/* ~/.claude/skills/</code></pre></div>
     ['privacy', 'Privacy', 'sec-privacy', 'UK GDPR and PECR with the 2026 cookie exemptions, retention, personal data in logs.'],
     ['deploy', 'Deploy', 'sec-deploy', 'Env vars per environment, preview deployments, debug routes, source maps, cron secrets.'],
     ['resilience', 'Resilience', 'sec-resilience', 'Logging and alerts, failing closed, backups, an incident plan, security.txt and DMARC.'],
+    ['ops', 'Ops', 'sec-ops', 'What would be lost if the laptop died: unpushed work, local-only data, dashboard-only config, who owns the accounts.'],
     ['probe', 'Testing', 'sec-probe', 'Tests findings against your own local or staging deployment, and refuses anything else.'],
   ];
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');

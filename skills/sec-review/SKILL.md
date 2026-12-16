@@ -1,6 +1,6 @@
 ---
 name: sec-review
-description: Run every Claude security skill over a website or app in the right order, score each area out of 100 before and after fixing, and produce one combined report plus a shareable HTML report card that shows what was checked and what passed. Covers secrets, Supabase and Firebase database rules, authentication, access control and IDOR, input and uploads, AI features, headers and CORS, abuse and rate limits, payments, dependencies, privacy and GDPR, deployment and resilience. Use when asked for a security review or audit, "is this safe", "check my app before launch", to get something ready to ship or show a client, or when the user types /sec-review.
+description: Run every Claude security skill over a website or app in the right order, score each area out of 100 before and after fixing, and produce one combined report plus a shareable HTML report card that shows what was checked and what passed. Covers secrets, Supabase and Firebase database rules, authentication, access control and IDOR, input and uploads, AI features, headers and CORS, abuse and rate limits, payments, dependencies, privacy and GDPR, deployment, resilience, and operations (work, data and config that exist only on one machine or in a dashboard). Offers the accessibility check from claude-ui-skills alongside. Use when asked for a security review or audit, "is this safe", "check my app before launch", to get something ready to ship or show a client, or when the user types /sec-review.
 ---
 
 # Security review
@@ -17,6 +17,7 @@ Be clear about what it proves. A review shows what was checked and what passed o
    - Every secret the app uses, and where each one is read.
    - Who the users are and what one user must never see of another's data.
    - The deployments: local, preview, staging, production, with their URLs.
+   - What lives outside the repo: run the git sweep from `sec-ops` section 1 and list the project folder including ignored files, so data and work that exist only on this machine are found early.
 
    This map decides which areas apply. An app with no payments marks Payments `null` (not used) rather than 100.
 2. **Agree the test targets.** Ask the owner for the local URL and, if they want live checks, a staging URL they own. Only hosts the owner names go to `sec-probe` (see that skill). Never probe production unless the owner says so in chat and it's their site. Never probe a third-party site.
@@ -35,6 +36,7 @@ Be clear about what it proves. A review shows what was checked and what passed o
    11. `sec-deploy`
    12. `sec-privacy`
    13. `sec-resilience`
+   14. `sec-ops`: last, because it checks that everything the other passes changed is committed, documented and rebuildable
 5. **Prove the fixes.** Re-run the `sec-probe` checks that apply (`scan`, `rls`, `idor`, `rate`) against the local or staging target, and save the output as `.sec-review/probe-after.txt`. A fix to access control isn't done until the IDOR probe with two test accounts says so.
 6. **Score again** the same way.
 7. **Write the report** in chat (format at the end), **and the HTML report card** (section 4).
@@ -85,6 +87,7 @@ The floor is 0. Severity follows impact, not effort to fix. The same issue gets 
 | Privacy | 5 | `sec-privacy` |
 | Deployment | 5 | `sec-deploy` |
 | Resilience | 5 | `sec-resilience` |
+| Operations | 10 | `sec-ops` |
 
 Weights are relative. Areas that don't apply drop out and the rest scale up to fill the gap.
 
@@ -124,8 +127,8 @@ Copy [`report-template.html`](report-template.html) from this skill's folder int
     "tested": ["http://localhost:5173"],
     "excluded": ["Supabase dashboard settings not visible in code", "A manual penetration test"]
   },
-  "before": { "secrets": 40, "database": 25, "access": 54, "auth": 78, "input": 82, "ai": null, "headers": 47, "abuse": 60, "payments": null, "dependencies": 73, "privacy": 66, "deploy": 62, "resilience": 55 },
-  "after":  { "secrets": 100, "database": 97, "access": 100, "auth": 94, "input": 97, "ai": null, "headers": 95, "abuse": 89, "payments": null, "dependencies": 97, "privacy": 89, "deploy": 92, "resilience": 82 },
+  "before": { "secrets": 40, "database": 25, "access": 54, "auth": 78, "input": 82, "ai": null, "headers": 47, "abuse": 60, "payments": null, "dependencies": 73, "privacy": 66, "deploy": 62, "resilience": 55, "ops": 60 },
+  "after":  { "secrets": 100, "database": 97, "access": 100, "auth": 94, "input": 97, "ai": null, "headers": 95, "abuse": 89, "payments": null, "dependencies": 97, "privacy": 89, "deploy": 92, "resilience": 82, "ops": 89 },
   "metrics": [ ["Tables with RLS off", "4", "0"], ["Secrets in client bundle", "2", "0"] ],
   "checks": [ { "category": "database", "owasp": "A01", "text": "RLS enabled on every exposed table", "result": "fixed" } ],
   "fixed": [ { "category": "secrets", "text": "service_role key moved server-side", "where": "src/lib/admin.ts:3" } ],
@@ -135,7 +138,7 @@ Copy [`report-template.html`](report-template.html) from this skill's folder int
 }
 ```
 
-- Area keys are `secrets`, `database`, `access`, `auth`, `input`, `ai`, `headers`, `abuse`, `payments`, `dependencies`, `privacy`, `deploy` and `resilience`. Use `null` for an area that doesn't apply.
+- Area keys are `secrets`, `database`, `access`, `auth`, `input`, `ai`, `headers`, `abuse`, `payments`, `dependencies`, `privacy`, `deploy`, `resilience` and `ops`. Use `null` for an area that doesn't apply.
 - `checks` is the coverage list people will read. Include every check from each skill's checklist that applies, not only the failures, so the card shows the breadth of what was looked at. `result` is `pass`, `fixed`, `fail` (still open), `manual` (needs a person to confirm, such as a dashboard setting) or `na`. `owasp` is the [OWASP Top 10:2025](https://top10.owasp.org/2025/) category; each skill's checklist gives it.
 - `left` items carry a `severity`, which drives the gates.
 - Leave `before` out if there was no before pass.
@@ -148,7 +151,11 @@ The template works out the overall score, the verdict and the gates, so the numb
 
 Keep `.sec-review/history.json` in the project: an array of `{ "date", "commit", "overall", "scores" }`, one entry per review, newest last. Read it before writing the report card and pass earlier entries in as `history`. Add `.sec-review/probe-*.txt` to `.gitignore`, because probe output can contain hosts and partial keys. Keep `history.json` and `report.html` in the repo only if nothing is still open, or the repo is private.
 
-## 6. Sources
+## 6. Accessibility
+
+Security and accessibility are both "can people use this safely", so owners often want them on one sheet. This skill doesn't score accessibility, so as not to keep a second copy of rules that would drift. If `ui-accessibility` (from [claude-ui-skills](https://github.com/ChristianCato/claude-ui-skills)) is installed, offer to run it after this review. Then add its score to the chat report as a separate line, and link its findings. If it isn't installed, mention it once and move on.
+
+## 7. Sources
 
 Each area skill cites its primary sources inline and says when they were checked. The common ones:
 

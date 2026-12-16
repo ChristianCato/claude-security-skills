@@ -1,5 +1,5 @@
 {
   "name": "security-skills",
-  "description": "Claude Code skills that review and fix the security of websites and apps built with Claude: sec-review, secrets, database rules, auth, access control, input, AI features, headers, abuse, payments, dependencies, privacy, deployment, resilience and a safe probe.",
-  "version": "1.0.0"
+  "description": "Claude Code skills that review and fix the security of websites and apps built with Claude: sec-review, secrets, database rules, auth, access control, input, AI features, headers, abuse, payments, dependencies, privacy, deployment, resilience, operations and a safe probe.",
+  "version": "1.1.0"
 }
