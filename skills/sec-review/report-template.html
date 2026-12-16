@@ -24,7 +24,7 @@
     "excluded": ["Supabase dashboard settings not visible in code", "Third-party services (Stripe, Resend) beyond how this app calls them", "A manual penetration test"]
   },
   "before": { "secrets": 40, "database": 25, "access": 54, "auth": 78, "input": 82, "ai": null, "headers": 47, "abuse": 60, "payments": 70, "dependencies": 73, "privacy": 66, "deploy": 62, "resilience": 55, "ops": 60, "agents": 45, "setup": 70 },
-  "after":  { "secrets": 100, "database": 97, "access": 100, "auth": 94, "input": 97, "ai": null, "headers": 95, "abuse": 89, "payments": 100, "dependencies": 97, "privacy": 89, "deploy": 92, "resilience": 82, "ops": 89, "agents": 92, "setup": 94 },
+  "after":  { "secrets": 100, "database": 97, "access": 100, "auth": 94, "input": 97, "ai": null, "headers": 95, "abuse": 89, "payments": 100, "dependencies": 97, "privacy": 97, "deploy": 92, "resilience": 82, "ops": 89, "agents": 92, "setup": 94 },
   "metrics": [ ["Tables with RLS off", "4", "0"], ["Secrets in client bundle", "2", "0"], ["npm audit high or critical", "5", "0"], ["Security headers present", "1 of 6", "6 of 6"] ],
   "checks": [
     { "category": "secrets", "owasp": "A04", "text": "No secret keys in the client bundle", "result": "fixed" },
@@ -54,6 +54,7 @@
     { "category": "payments", "text": "Webhook verified with constructEvent on the raw body", "where": "api/stripe-webhook.ts:9" }
   ],
   "left": [
+    { "category": "database", "severity": "minor", "text": "The avatars storage bucket lets anyone list file names", "why": "Owner checking whether the mobile app relies on listing" },
     { "category": "privacy", "severity": "minor", "text": "Analytics loads before the cookie banner choice", "why": "Owner is choosing a consent tool" },
     { "category": "resilience", "severity": "minor", "text": "No alert on spikes in failed logins", "why": "Needs a logging service the owner hasn't picked" }
   ],
@@ -62,6 +63,58 @@
     { "category": "resilience", "text": "Send auth failures to a log drain with an alert", "points": 1 },
     { "category": "abuse", "text": "Add a CAPTCHA or Turnstile to sign-up", "points": 1 }
   ],
+  "details": {
+    "secrets": {
+      "summary": "Two keys that can do anything were shipped to every visitor's browser. Both are now server-only and rotated, and nothing secret is left in the bundle or the git history.",
+      "looked_at": ["The built JavaScript bundle in dist/ for anything that looks like a key", "Every VITE_ variable, since Vite puts those in the browser", "The full git history, including deleted .env files", ".gitignore and .env.example"],
+      "deductions": [
+        { "severity": "blocker", "points": 15, "status": "fixed", "text": "The Supabase service_role key was in a VITE_ variable, so anyone could read it in the browser and skip every database rule", "where": "src/lib/admin.ts:3", "snippet": "// before\nexport const admin = createClient(\n  import.meta.env.VITE_SUPABASE_URL,\n  import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY  // ends up in the bundle\n)" },
+        { "severity": "blocker", "points": 15, "status": "fixed", "text": "The Stripe secret key was in VITE_STRIPE_SECRET_KEY and shipped to the browser", "where": "src/checkout.ts:7" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": "A .env file with live keys was committed in March and deleted later; it was still in the history", "where": "git log -- .env" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": "The Resend API key was written into the code", "where": "api/email.ts:2" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": ".env.example held the real Supabase JWT secret", "where": ".env.example:4" },
+        { "severity": "minor", "points": 3, "status": "fixed", "text": ".env.local was not in .gitignore", "where": ".gitignore" },
+        { "severity": "minor", "points": 3, "status": "fixed", "text": "No keys had been rotated since a contractor left in October" }
+      ]
+    },
+    "database": {
+      "summary": "Four tables had no row level security, so the public key could read every invoice. All four now only return the signed-in user's own rows, and the probe confirmed it.",
+      "looked_at": ["Every table in supabase/migrations and whether RLS is on", "Each policy, to check it compares the row's owner with auth.uid()", "Views and functions that can skip RLS", "Storage buckets and their policies", "A probe run reading each table with the public key"],
+      "deductions": [
+        { "severity": "minor", "points": 3, "status": "open", "text": "The avatars storage bucket lets anyone list file names", "where": "supabase/migrations/0007_storage.sql:12", "snippet": "create policy \"list avatars\" on storage.objects\n  for select using (bucket_id = 'avatars');" },
+        { "severity": "blocker", "points": 15, "status": "fixed", "text": "RLS was off on invoices: the public key read every customer's invoices", "where": "supabase/migrations/0004_invoices.sql:1", "snippet": "create table invoices (\n  id uuid primary key default gen_random_uuid(),\n  user_id uuid references auth.users not null,\n  amount_pence int not null\n);\n-- no \"alter table invoices enable row level security\"" },
+        { "severity": "blocker", "points": 15, "status": "fixed", "text": "RLS was off on shifts", "where": "supabase/migrations/0003_shifts.sql:1" },
+        { "severity": "blocker", "points": 15, "status": "fixed", "text": "RLS was off on profiles, which hold phone numbers", "where": "supabase/migrations/0002_profiles.sql:1" },
+        { "severity": "blocker", "points": 15, "status": "fixed", "text": "RLS was off on notes", "where": "supabase/migrations/0006_notes.sql:1" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": "The timesheets policy used using (true), which lets everyone read everything", "where": "supabase/migrations/0005_timesheets.sql:9", "snippet": "create policy \"read timesheets\" on timesheets\n  for select using (true);   -- now: using (auth.uid() = user_id)" },
+        { "severity": "minor", "points": 3, "status": "fixed", "text": "The staff_summary view ran with its owner's rights instead of the caller's", "where": "supabase/migrations/0008_views.sql:3" },
+        { "severity": "polish", "points": 1, "status": "fixed", "text": "Policies had no names that said what they allow" }
+      ]
+    },
+    "access": {
+      "summary": "Any signed-in user could fetch anyone else's invoice by changing the id in the address. Every route now checks the record belongs to the caller, and user B now gets a 404.",
+      "looked_at": ["Every API route in api/ and what it filters by", "Whether ids from the request are checked against the signed-in user", "Admin pages and where the role check happens", "Fields a user can send in an update", "A probe run as user B asking for user A's records"],
+      "deductions": [
+        { "severity": "blocker", "points": 15, "status": "fixed", "text": "The invoice API returned any invoice by id, whoever asked", "where": "api/invoice.ts:21", "snippet": "// before\nconst { data } = await admin.from('invoices')\n  .select('*').eq('id', req.query.id).single()\n// after: .eq('id', req.query.id).eq('user_id', user.id)" },
+        { "severity": "blocker", "points": 15, "status": "fixed", "text": "The admin page checked the role in the browser only; the API behind it didn't", "where": "api/admin/users.ts:8" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": "PATCH /api/profile accepted a role field, so anyone could make themselves an admin", "where": "api/profile.ts:14" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": "The export took user_id from the query string instead of the session", "where": "api/export.ts:6" }
+      ]
+    },
+    "privacy": {
+      "summary": "Names and emails were going into the server logs, and nothing was ever deleted. Both are fixed. Analytics still loads before the cookie choice while the owner picks a consent tool.",
+      "looked_at": ["What personal data the app stores, and where", "The privacy notice against what the code actually collects", "Cookies and scripts that load before consent", "What the API writes to the logs", "How long data is kept after an account closes"],
+      "deductions": [
+        { "severity": "minor", "points": 3, "status": "open", "text": "Analytics loads before the cookie banner choice", "where": "index.html:18" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": "The sign-up route logged the whole request, including names, emails and phone numbers", "where": "api/signup.ts:11", "snippet": "console.log('signup', req.body)   // now: console.log('signup', { id: user.id })" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": "The privacy notice didn't mention shift or pay data" },
+        { "severity": "major", "points": 8, "status": "fixed", "text": "Closed accounts were kept forever; now deleted after 6 years, the payroll record period", "where": "api/cron/retention.ts" },
+        { "severity": "minor", "points": 3, "status": "fixed", "text": "Fonts loaded from Google, sending visitors' IP addresses before consent", "where": "index.html:9" },
+        { "severity": "minor", "points": 3, "status": "fixed", "text": "The contact form didn't say what happens to the message" },
+        { "severity": "polish", "points": 1, "status": "fixed", "text": "Emails had no link to the privacy notice" }
+      ]
+    }
+  },
   "history": [ { "date": "2026-11-20", "overall": 52 } ]
 }
 </script>
@@ -174,6 +227,42 @@
   @media (max-width: 560px) { .cats { grid-template-columns: 1fr; } .ring { width: 180px; height: 180px; } .ring .score b { font-size: 60px; } .scope dl { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: reduce) { *, .reveal { transition: none !important; opacity: 1 !important; transform: none !important; } }
   @media print { body { background: #fff; padding: 0; } .reveal { opacity: 1; transform: none; } .card, .cat { box-shadow: none; border: 1px solid #ddd; } .hero, .card, .cat { break-inside: avoid; } .track .fill { transition: none; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+  /* Drill-down: an area card opens what was looked at, each deduction and a real example */
+  .cat[data-k] { cursor: pointer; }
+  .cat[data-k]:hover { box-shadow: 0 0 0 2px var(--ink), 0 6px 20px -10px oklch(0.2 0.03 175 / 0.15); }
+  .cat[data-k]:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .cat .why { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .cat[data-k]:hover .why { color: var(--ink); }
+  dialog.drill { margin: auto; border: 0; padding: 0; border-radius: 22px; width: min(760px, 100% - 24px); max-height: min(90vh, 960px); background: var(--surface); color: var(--ink); box-shadow: 0 40px 90px -30px oklch(0.2 0.03 175 / 0.55); }
+  dialog.drill::backdrop { background: oklch(0.2 0.03 175 / 0.5); }
+  .drill .in-d { display: grid; }
+  .drill header { background: var(--ink); color: oklch(0.96 0.01 160); padding: 22px 26px; display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; position: sticky; top: 0; z-index: 1; }
+  .drill header .big { font: 600 52px/1 "Hanken Grotesk", sans-serif; letter-spacing: -0.05em; color: var(--band); }
+  .drill header h2 { font-size: 20px; font-weight: 600; }
+  .drill header p { font-size: 13px; color: oklch(0.8 0.02 160); }
+  .drill .x { background: oklch(1 0 0 / 0.1); color: inherit; border: 0; border-radius: 999px; padding: 8px 14px; font: 600 13px "Hanken Grotesk", sans-serif; cursor: pointer; }
+  .drill .x:hover { background: oklch(1 0 0 / 0.2); }
+  .drill .body { padding: 22px 26px 30px; display: grid; gap: 24px; }
+  .drill h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+  .drill .lead { font-size: 16px; }
+  .drill .looked { padding-left: 18px; font-size: 14px; display: grid; gap: 4px; }
+  .drill .deds { padding: 0; }
+  .drill .ded { list-style: none; display: grid; grid-template-columns: 52px 1fr; gap: 14px; padding: 14px 0; border-top: 1px solid var(--faint); font-size: 14px; }
+  .drill .ded .p { font: 600 22px/1 "Hanken Grotesk", sans-serif; letter-spacing: -0.03em; color: var(--b-not); font-variant-numeric: tabular-nums; }
+  .drill .ded.done .p { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 2px; }
+  .drill .ded p { margin-top: 3px; }
+  .drill .sev { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 8px; }
+  .drill .sev.blocker { color: var(--b-not); } .drill .sev.major { color: oklch(0.55 0.15 48); } .drill .sev.minor, .drill .sev.polish { color: var(--muted); }
+  .drill .st { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: oklch(0.58 0.19 28 / 0.12); color: var(--b-not); }
+  .drill .done .st { background: oklch(0.62 0.14 155 / 0.12); color: oklch(0.45 0.12 155); }
+  .drill .ded code { display: inline-block; margin-top: 6px; font: 12px ui-monospace, Consolas, monospace; color: var(--muted); }
+  .drill pre { margin-top: 8px; background: var(--ink); color: oklch(0.92 0.01 160); border-radius: 10px; padding: 12px 14px; font: 12.5px/1.6 ui-monospace, Consolas, monospace; overflow-x: auto; white-space: pre; }
+  .drill .sum { font-size: 14px; background: var(--faint); border-radius: 12px; padding: 12px 16px; font-variant-numeric: tabular-nums; }
+  .drill figure img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 0 0 1px var(--faint); }
+  .drill figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  @media (max-width: 560px) { .drill header { grid-template-columns: auto 1fr; } .drill .x { grid-column: span 2; justify-self: start; } .drill .body, .drill header { padding-left: 18px; padding-right: 18px; } }
+  @media print { dialog.drill { display: none; } }
 </style>
 </head>
 <body>
@@ -366,6 +455,51 @@
     document.querySelectorAll('.was').forEach(el => el.style.opacity = 0.55);
   }));
   matchMedia('print').addEventListener('change', () => document.querySelectorAll('.cat .fill').forEach(el => el.style.width = el.dataset.w + '%'));
+
+  // Drill-down: each area card with an entry in D.details opens a plain-English breakdown:
+  // what was looked at, every deduction with its severity and points, and a snippet or screenshot.
+  // Public view: no file paths at all, and open deductions keep only severity and points.
+  const DET = D.details || {}, SEV = { blocker: 0, major: 1, minor: 2, polish: 3 };
+  const drill = document.body.appendChild(document.createElement('dialog'));
+  drill.className = 'drill'; drill.setAttribute('aria-labelledby', 'drill-h');
+  document.querySelectorAll('#cats .cat').forEach((el, i) => {
+    const k = CATS[i][0];
+    if (!DET[k] || D.after[k] == null) return;
+    el.dataset.k = k; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-haspopup', 'dialog');
+    el.setAttribute('aria-label', `${label(k)}: ${D.after[k]} out of 100. Show why`);
+    el.querySelector('.value').insertAdjacentHTML('beforeend', '<span class="why" aria-hidden="true">Why this score ›</span>');
+  });
+  const openDrill = k => {
+    const d = DET[k], a = D.after[k], b = D.before?.[k], fixed = x => x.status === 'fixed';
+    const ded = [...(d.deductions || [])].sort((x, y) => fixed(x) - fixed(y) || (SEV[x.severity] ?? 9) - (SEV[y.severity] ?? 9));
+    const open = ded.filter(x => !fixed(x)), sum = xs => xs.reduce((t, x) => t + (+x.points || 0), 0);
+    const lost = sum(open), back = sum(ded.filter(fixed)), rest = 100 - lost - a;
+    const looked = [].concat(d.looked_at || []);
+    const arith = d.basis ? esc(d.basis)
+      : `Starts at 100. ${open.length ? `Open items take off ${lost}` : 'Nothing is still open'}${rest > 0 ? `, and ${rest} more come${rest === 1 ? 's' : ''} from small items not listed here` : ''}. Score now: <b>${a}</b>.`
+        + (b != null && back ? ` It was ${b} before this review; the fixes below won back ${back}.` : '');
+    const item = x => { const hide = PUBLIC && !fixed(x);
+      return `<li class="ded${fixed(x) ? ' done' : ''}"><span class="p">${+x.points ? '−' + x.points : ''}</span><div>
+        <span class="sev ${esc(x.severity)}">${esc(x.severity)}</span><span class="st">${fixed(x) ? 'Fixed' : 'Open'}</span>
+        <p>${hide ? 'Details are kept private until it is fixed.' : esc(x.text)}</p>
+        ${x.where && !PUBLIC ? `<code>${esc(x.where)}</code>` : ''}${x.snippet && !hide ? `<pre>${esc(x.snippet)}</pre>` : ''}</div></li>`; };
+    const shot = d.screenshot && (!PUBLIC || !open.length);
+    drill.innerHTML = `<div class="in-d" style="--band:${band(a)[1]}">
+      <header><span class="big num">${a}</span><div><h2 id="drill-h">${label(k)}</h2><p>${b != null ? `Was ${b} · ` : ''}${esc(catsEl.querySelector(`[data-k="${k}"] .skill`).textContent)}</p></div><button class="x" type="button">Close</button></header>
+      <div class="body">
+        ${d.summary ? `<p class="lead">${esc(d.summary)}</p>` : ''}
+        ${looked.length ? `<div><h3>What was looked at</h3><ul class="looked">${looked.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` : ''}
+        <div><h3>Why it scored ${a}</h3><p class="sum">${arith}</p>${ded.length ? `<ul class="deds">${ded.map(item).join('')}</ul>` : ''}</div>
+        ${shot ? `<figure><h3>What it looked like</h3><img src="${esc(d.screenshot)}" alt="${esc(d.caption || 'Screenshot for ' + label(k))}" loading="lazy">${d.caption ? `<figcaption>${esc(d.caption)}</figcaption>` : ''}</figure>` : ''}
+      </div></div>`;
+    drill.showModal();
+    drill.querySelector('.x').focus();
+  };
+  const catsEl = document.getElementById('cats');
+  catsEl.addEventListener('click', e => { const c = e.target.closest('.cat[data-k]'); if (c) openDrill(c.dataset.k); });
+  catsEl.addEventListener('keydown', e => { const c = e.target.closest('.cat[data-k]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openDrill(c.dataset.k); } });
+  drill.addEventListener('click', e => { if (e.target === drill || e.target.closest('.x')) drill.close(); });
+  if (location.hash.startsWith('#area-') && DET[location.hash.slice(6)]) openDrill(location.hash.slice(6));
 </script>
 </body>
 </html>

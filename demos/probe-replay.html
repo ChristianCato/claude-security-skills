@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A probe run, replayed · Claude security skills</title>
+<style>
+  :root { --paper: oklch(0.965 0.006 160); --surface: oklch(1 0 0); --ink: oklch(0.21 0.03 175); --muted: oklch(0.48 0.02 175); --faint: oklch(0.21 0.03 175 / 0.1); --accent: oklch(0.62 0.15 45); --pass: oklch(0.5 0.13 155); --fail: oklch(0.58 0.19 28); }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+  a { color: inherit; } .back { font-size: 14px; color: var(--muted); }
+  h1 { font: 400 clamp(34px, 5vw, 56px)/1.05 Georgia, serif; letter-spacing: -0.02em; margin-top: 18px; }
+  .lede { margin-top: 12px; font-size: 18px; max-width: 62ch; color: oklch(0.36 0.02 175); }
+  .controls { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 20px 36px; }
+  .controls b { display: block; font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--faint); padding: 4px; border-radius: 12px; }
+  .seg button { border: 0; background: none; padding: 9px 14px; border-radius: 9px; font: 600 14px system-ui, sans-serif; color: var(--ink); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 3px oklch(0.2 0.03 175 / 0.15); }
+  .grid { margin-top: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .panel { background: var(--surface); border-radius: 18px; padding: 20px 22px; box-shadow: 0 1px 2px oklch(0.2 0.03 175 / 0.06); }
+  .panel h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 10px; }
+  pre { background: var(--ink); color: oklch(0.92 0.01 160); border-radius: 12px; padding: 14px 16px; font: 13px/1.65 ui-monospace, Consolas, monospace; overflow-x: auto; white-space: pre; }
+  .hl { color: oklch(0.82 0.13 75); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 12px; }
+  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding-bottom: 6px; }
+  td { padding: 9px 0; border-top: 1px solid var(--faint); font-variant-numeric: tabular-nums; }
+  tr.leak td { color: var(--fail); font-weight: 600; }
+  .empty { padding: 18px 0; color: var(--muted); border-top: 1px solid var(--faint); }
+  .verdict { margin-top: 16px; padding: 14px 16px; border-radius: 12px; font-weight: 600; }
+  .verdict.bad { background: oklch(0.58 0.19 28 / 0.1); color: var(--fail); }
+  .verdict.ok { background: oklch(0.62 0.14 155 / 0.12); color: var(--pass); }
+  .verdict.meh { background: oklch(0.74 0.14 75 / 0.16); color: oklch(0.45 0.1 70); }
+  .note { margin-top: 28px; font-size: 15px; color: var(--muted); max-width: 70ch; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+</style>
+<style>
+  .term { background: var(--ink); color: oklch(0.9 0.01 160); border-radius: 18px; padding: 18px 20px; font: 13.5px/1.8 ui-monospace, Consolas, monospace; min-height: 470px; }
+  .term .cmd { color: oklch(0.7 0.02 160); }
+  .term .line { display: grid; grid-template-columns: 52px 1fr; cursor: pointer; border-radius: 6px; padding: 0 6px; margin: 0 -6px; }
+  .term .line:hover, .term .line.on { background: oklch(1 0 0 / 0.08); }
+  .st.FAIL { color: oklch(0.7 0.17 28); } .st.PASS { color: oklch(0.75 0.15 155); } .st.WARN { color: oklch(0.82 0.14 80); }
+  .term .dim { opacity: 0.6; }
+  .bar { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .bar button { border: 0; border-radius: 10px; padding: 10px 16px; font: 600 14px system-ui, sans-serif; cursor: pointer; background: var(--faint); color: var(--ink); }
+  .bar button.primary { background: var(--ink); color: var(--paper); }
+  .explain h3 { font-size: 20px; margin: 4px 0 8px; }
+  .explain p { font-size: 15px; margin-top: 8px; }
+  .explain .fix { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--faint); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../index.html">← Claude security skills</a>
+  <h1>A probe run, replayed</h1>
+  <p class="lede">A recording of <code>probe.mjs</code> against a made-up app on localhost, before and after a review. Nothing here touches the network. Click any line for what it means and what fixed it.</p>
+  <div class="controls"><div><b>Run</b><div class="seg" id="run"></div></div></div>
+  <div class="grid" style="grid-template-columns: 1.3fr 1fr">
+    <div><div class="term" id="term" aria-live="polite"></div>
+      <div class="bar"><button class="primary" id="play" type="button">Replay</button><button id="all" type="button">Show it all</button></div></div>
+    <div class="panel explain" id="explain"><h2>What it means</h2><p>Press Replay, or click a line.</p></div>
+  </div>
+  <p class="note">The real probe only runs against localhost or a host you name with <code>--allow-host</code>, and it only reads. Asked to test someone else's site, it refuses.</p>
+</div>
+<script>
+  // ponytail: a recorded transcript and a timer. No requests are made.
+  const CMDS = ['$ node probe.mjs scan --url http://localhost:4173', '$ node probe.mjs rls --url http://localhost:4173 --supabase-url http://localhost:54321 --key $ANON_KEY --tables invoices,shifts,profiles', '$ node probe.mjs idor --url http://localhost:4173 --path "/api/invoice?id={id}" --id 101 --token-a $TOKEN_A --token-b $TOKEN_B', '$ node probe.mjs rate --url http://localhost:4173 --path /api/login --method POST --count 25'];
+  const LINES = [
+    [0, 'Content-Security-Policy', 'missing', 'set, no unsafe-inline', 'No CSP header', 'Without a Content-Security-Policy, any script that gets onto the page can run and send data anywhere.', 'sec-headers built a CSP from what the page actually loads and added it in vercel.json.'],
+    [0, 'Strict-Transport-Security', 'missing', 'max-age=63072000', 'No HSTS', 'Browsers may try plain http first, which a café Wi-Fi can intercept.', 'HSTS added with a two-year max-age.'],
+    [0, 'Reachable: /.env', 'HTTP 200, 14 lines', 'HTTP 404', 'The .env file was served', 'Anyone could download the environment file, keys included. This one is a blocker.', 'The build no longer copies .env into the public folder, and every key in it was rotated.'],
+    [0, 'Source maps public', '/assets/index-8f2.js.map', 'none', 'Source maps were public', 'Source maps give a stranger your original source code with comments.', 'Source maps are uploaded to the error tracker and not deployed.'],
+    [0, 'Secret keys in client JS', 'service_role JWT at index-8f2.js:1', 'none found', 'A service_role key in the bundle', 'The service_role key skips every database rule. In the browser bundle, it belongs to everyone.', 'sec-secrets moved it to a server-only variable and the owner rotated it.'],
+    [1, 'invoices', 'a row came back with the public key', 'no rows', 'The public key read invoices', 'RLS was off, so the public key could read any invoice in the table. The probe reads one row per table: one is enough to prove it.', 'RLS on, with a policy that compares user_id to auth.uid().'],
+    [1, 'shifts', 'a row came back with the public key', 'no rows', 'The public key read shifts', 'Same problem, different table.', 'Same fix.'],
+    [1, 'profiles', 'no rows', 'no rows', 'Profiles were already protected', 'This table already had RLS and an owner policy. The probe proves it rather than trusting the migration.', 'Nothing to fix.'],
+    [2, "User B reads user A's invoice 101", 'HTTP 200, amount £420.00', 'HTTP 404', 'An IDOR', "Signed in as user B, the probe asked for user A's invoice and got it.", "The API now filters by the caller's user_id as well as the invoice id."],
+    [3, 'POST /api/login, 25 in a row', 'none refused', '429 from the 11th', 'No rate limit on login', 'Unlimited password guesses.', 'sec-abuse added a limit of 10 a minute per IP and per email.'],
+  ];
+  const pass = (i, after) => after || LINES[i][2] === LINES[i][3] ? 'PASS' : LINES[i][0] === 0 && i === 1 ? 'WARN' : 'FAIL';
+  let after = false, timer;
+  const term = document.getElementById('term'), ex = document.getElementById('explain');
+  const seg = document.getElementById('run');
+  seg.innerHTML = '<button type="button" data-k="0">Before the review</button><button type="button" data-k="1">After</button>';
+  seg.onclick = e => { const b = e.target.closest('button'); if (b) { after = b.dataset.k === '1'; play(); } };
+  const lineHtml = i => { const [c, check, b, a] = LINES[i], st = pass(i, after);
+    return `<div class="line" data-i="${i}"><span class="st ${st}">${st}</span><span>${check} <span class="dim">· ${after ? a : b}</span></span></div>`; };
+  function upto(n) {
+    let html = '', cmd = -1;
+    for (let i = 0; i < n; i++) { if (LINES[i][0] !== cmd) { cmd = LINES[i][0]; html += `<div class="cmd">${CMDS[cmd]}</div>`; } html += lineHtml(i); }
+    if (n === LINES.length) { const f = LINES.filter((_, i) => pass(i, after) !== 'PASS').length; html += `<div class="cmd" style="margin-top:10px">${f ? `${f} of ${LINES.length} checks need attention.` : `All ${LINES.length} checks pass on this commit.`}</div>`; }
+    term.innerHTML = html;
+  }
+  function explain(i) {
+    term.querySelectorAll('.line').forEach(l => l.classList.toggle('on', +l.dataset.i === i));
+    const [, check, b, a, title, why, fix] = LINES[i], ok = pass(i, after) === 'PASS';
+    ex.innerHTML = `<h2>${check}</h2><h3>${ok && b !== a ? 'Fixed: ' + title.charAt(0).toLowerCase() + title.slice(1) : title}</h3><p>${why}</p><p><b>Before:</b> ${b}<br><b>After:</b> ${a}</p><div class="fix">${fix}</div>`;
+  }
+  function play() {
+    seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.k === '1') === after));
+    clearInterval(timer); let n = 0; upto(0);
+    // When the run finishes, open the worst line: the served .env file.
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { upto(LINES.length); return explain(2); }
+    timer = setInterval(() => { upto(++n); if (n >= LINES.length) { clearInterval(timer); explain(2); } }, 420);
+  }
+  term.onclick = e => { const l = e.target.closest('.line'); if (l) explain(+l.dataset.i); };
+  document.getElementById('play').onclick = play;
+  document.getElementById('all').onclick = () => { clearInterval(timer); upto(LINES.length); };
+  play();
+</script>
+</body>
+</html>

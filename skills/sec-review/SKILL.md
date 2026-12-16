@@ -147,6 +147,31 @@ Copy [`report-template.html`](report-template.html) from this skill's folder int
 - `left` items carry a `severity`, which drives the gates.
 - Leave `before` out if there was no before pass.
 
+### Area drill-downs
+
+Clicking an area card opens a plain-English breakdown of that score. It is built from `details`, one entry per area you scored, keyed by area. Fill it for every scored area, not just the ones with problems:
+
+```json
+"details": {
+  "database": {
+    "summary": "One or two plain sentences: what was wrong and what is true now.",
+    "looked_at": ["Every table in supabase/migrations and whether RLS is on", "A probe run reading each table with the public key"],
+    "deductions": [
+      { "severity": "blocker", "points": 15, "status": "fixed", "text": "RLS was off on invoices, so the public key read every invoice", "where": "supabase/migrations/0004_invoices.sql:1", "snippet": "create table invoices (\n  id uuid primary key\n);" }
+    ],
+    "screenshot": "shots/database.png",
+    "caption": "What the screenshot shows"
+  }
+}
+```
+
+- Write for someone who doesn't code. `looked_at` lists what you actually opened, ran or clicked, not what the skill could have checked.
+- Each finding you scored is one deduction, with the same `severity` and `points` as section 1 and `status` `fixed` or `open`. The open points should add up to 100 minus the after score, and the fixed points to the gap from before; the card shows the sum and labels any shortfall as small items not listed, so a gap is visible.
+- `snippet` is the real code at `where`, copied and trimmed to about eight lines, never paraphrased or invented. A `-`/`+` pair of lines works well for a before and after.
+- `screenshot` is optional: a path relative to `report.html` for something visible, saved in `.sec-review/shots/`. Take it with the browser you tested in.
+- The `?public` view hides every file path and, for open deductions, the text and snippet too, leaving only severity and points. `summary` and `looked_at` stay visible, so don't describe an open problem there in a way that helps someone use it.
+- Never put a key, token, password or personal data in a snippet. Show the variable name and replace the value with `…`.
+
 The template works out the overall score, the verdict and the gates, so the numbers can't disagree with each other.
 
 **Sharing it.** Opening `report.html?public` gives the version to show people. It hides file paths, URLs and the details of anything still open, and shows only severity and area for those. Never send the full version outside the team while anything is open, because it's a map of how to get in. Open both versions in a browser to check them before you hand them over, and tell the owner where the file is.

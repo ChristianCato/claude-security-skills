@@ -131,7 +131,8 @@ claude-security-skills/
 │   ├── sec-setup/          SKILL.md, scan_setup.py
 │   └── sec-*/              SKILL.md for each of the sixteen areas
 ├── index.html              the page at christiancato.github.io/claude-security-skills
-├── assets/                 logo and the report card preview
+├── demos/                  RLS, IDOR and probe replay demos, one HTML file each
+├── assets/                 logo, mascot and previews
 └── .claude-plugin/         plugin and marketplace manifests
 ```
 
