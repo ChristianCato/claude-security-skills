@@ -69,6 +69,7 @@ upgrade-insecure-requests
 - **Common additions:** Stripe (`script-src https://js.stripe.com; frame-src https://js.stripe.com https://hooks.stripe.com`), Google Fonts (`style-src https://fonts.googleapis.com; font-src https://fonts.gstatic.com`), analytics (`script-src` and `connect-src` for its domains), and Supabase Storage images (`img-src https://<project>.supabase.co`).
 - **Avoid `'unsafe-eval'`, and `'unsafe-inline'` in `script-src`.** They undo most of the protection. Next.js and frameworks with inline scripts need nonces: generate a nonce per request in middleware and pass it to `<Script nonce>`. Next.js documents this pattern. `'unsafe-inline'` in `style-src` is a common, acceptable compromise.
 - **No wildcards** such as `https:` or `*` in `script-src`.
+- **Apps that compile in the browser** (`@babel/standalone` with `<script type="text/babel">`, or code that calls `new Function`) can't run without `'unsafe-eval'`, and usually `'unsafe-inline'` too. The real fix is to compile at build time (Vite, esbuild), which lets the CSP drop both. Until then, write the CSP anyway: list exact hosts rather than wildcards, pin `connect-src` to the app's own API and Supabase project, set `frame-ancestors`, `base-uri` and `object-src`, and put SRI on every CDN script (`sec-dependencies`). Record the `'unsafe-eval'` as a known gap with its reason rather than leaving the header off.
 - **Roll out safely:**
   1. Ship it as `Content-Security-Policy-Report-Only` first.
   2. Use the site, every flow, and read the console for violations.

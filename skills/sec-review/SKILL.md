@@ -40,7 +40,7 @@ Be clear about what it proves. A review shows what was checked and what passed o
    15. `sec-ops`: checks that everything the other passes changed is committed, documented and rebuildable
    16. `sec-agents`: asks what an AI with this setup's access could do to everything the other passes protect
    17. `sec-setup`: last, because it reviews the instructions, memory, skills and folders the whole review ran inside
-5. **Prove the fixes.** Re-run the `sec-probe` checks that apply (`scan`, `rls`, `idor`, `rate`, `send`) and the attacker checklist (section 5) against the local or staging target, and save the output as `.sec-review/probe-after.txt`. A fix to access control isn't done until the IDOR probe with two test accounts says so.
+5. **Prove the fixes.** Re-run the `sec-probe` checks that apply (`scan`, `rls`, `idor`, `rate`, `send`) and the attacker checklist (section 5) against the local or staging target, and save the output as `.sec-review/probe-after.txt`. A fix to access control isn't done until the IDOR probe with two test accounts says so. Where the project has automated tests, add a small check for each fix so a later change can't quietly undo it: the headers are in `vercel.json`, every CDN script has `integrity`, the cron route uses a constant-time compare, records are written with insert rather than upsert. A fix with a test is worth more to the next reviewer than one without.
 6. **Score again** the same way.
 7. **Write the report** in chat (format at the end), **and the HTML report card** (section 4).
 8. **Save the scores to history** (section 7).

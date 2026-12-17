@@ -45,8 +45,24 @@ A policy that exists isn't automatically a good one. Check each one against the 
 - **UPDATE needs both `using` and `with check`.** `using` decides which rows a user can target, and `with check` decides what the row may look like afterwards. Without `with check`, a user can change `user_id` and hand a row to someone else, or move it into another team. This is **major**.
 - **INSERT needs `with check`** that pins the owner column to the caller: `with check ((select auth.uid()) = user_id)`. Otherwise users can create rows as other people.
 - **Don't trust `user_metadata` in policies.** Users can edit their own `raw_user_meta_data` from the browser, so a policy based on `auth.jwt() -> 'user_metadata' ->> 'role'` lets anyone make themselves admin. That's a **blocker**. Store roles in `app_metadata`, which only the server can set, or in a table the user can't write to ([Supabase: user metadata](https://supabase.com/docs/guides/auth/managing-user-data)).
+- **Internal tools:** "any authenticated user" is only safe when nobody outside the team can get an account. Turn off public sign-up (`sec-auth`), and have the policies check that the user is on an allow-list table (`exists (select 1 from allowed_emails where email = auth.jwt() ->> 'email')`) or has a confirmed company email address. A domain check on an unconfirmed email lets anyone sign up as `anything@yourcompany.co.uk`.
 - **Teams and organisations:** check membership through a join to a membership table, and make sure users can't insert themselves into a team in that table.
 - **Columns:** RLS works on rows, not columns. If a user can read their own row but some columns on it must stay hidden (a `stripe_customer_id`, an `is_admin` flag, internal notes), move those columns to a separate table or revoke column privileges. Likewise, a user who can update their own row can update every column on it, including `is_admin` and `credits`. Restrict that with column-level `grant update (name, avatar_url)` or a trigger.
+
+### Records that must never change
+
+Some rows are a record: an issued quote, an archived version, an audit entry, a change log. If the app can overwrite them, so can anyone who can call the API with a valid session.
+
+- **Don't upsert them.** An upsert (`Prefer: resolution=merge-duplicates` in PostgREST, `.upsert()` in supabase-js) quietly replaces an existing row with the same key. Write records with a plain insert, so a second write with the same key fails.
+- **Give them no UPDATE or DELETE policy,** and add a trigger so even the server can't change them by mistake:
+  ```sql
+  create function public.records_are_final() returns trigger language plpgsql as $$
+  begin raise exception 'record % is final', old.id; end $$;
+  create trigger records_are_final before update or delete on public.issued_quotes
+    for each row execute function public.records_are_final();
+  ```
+  Where records share a table with editable rows, check the key in the trigger (`if old.k like 'issued:%' then raise …`).
+- Records that can be overwritten or deleted by the users who wrote them are **major**, and a **blocker** where they're the evidence for money or a contract.
 
 ## 3. Things that skip RLS
 
@@ -96,6 +112,8 @@ For Prisma, Drizzle or raw SQL behind your own API, the database rules are your 
 | No `using (true)` on private tables | Blocker | A01 |
 | Policies compare `auth.uid()` with the owner, not just "logged in" | Blocker | A01 |
 | UPDATE policies have `with check` | Major | A01 |
+| Internal-tool policies check an allow-list or confirmed company email, not just "logged in" | Blocker | A01 |
+| Records that must not change are insert-only, with no update/delete policy and a guard trigger | Major | A08 |
 | INSERT policies pin the owner column | Major | A01 |
 | No policy trusts `user_metadata` | Blocker | A01 |
 | Users can't update privileged columns (`role`, `is_admin`, `credits`) | Blocker | A01 |

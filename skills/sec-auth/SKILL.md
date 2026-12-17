@@ -24,6 +24,8 @@ Facts below were checked against Supabase, Next.js and OWASP documentation in De
 - **Decoding isn't verifying.** `jwt.decode()` or `atob(token.split('.')[1])` reads a token anyone can forge. Use `jwt.verify()` with the right secret or JWKS, and pin the algorithm (`algorithms: ['RS256']` or `['HS256']`). Reject `alg: none`. Decoding without verifying is a **blocker**.
 - **Next.js:** middleware (now called Proxy) is not an authorisation boundary. As of December 2026, Next.js no longer treats Proxy bypasses as vulnerabilities ([Next.js December 2026 security release](https://nextjs.org/blog/december-2026-security-release)). Check auth again in each Route Handler, Server Action and data-access function. A redirect in middleware alone is a **major** finding, and a **blocker** if the route returns private data. Server Actions are public endpoints too: check the user inside every one.
 - **Protect API routes, not only pages.** A page that redirects logged-out users is cosmetic if `/api/…` behind it answers anyone.
+- **A sign-in screen in the browser isn't a lock.** In a single-page app, the check that shows the sign-in screen runs in the visitor's browser, so anyone can skip it by putting a made-up session in `localStorage` or by opening the files directly. Checking the token's expiry and email in the browser makes the screen behave better, but it's still only a screen. What protects the data is what the server and the database refuse: RLS, API routes that verify the token, and the host's own access controls.
+- **Data shipped as static files is public.** Anything in the deployed folder, such as `data/*.json`, a `.csv`, or a `data.js` the page loads, can be fetched by anyone who knows or guesses the URL, signed in or not. For an internal tool, either move that data behind an authenticated API route or an RLS-protected table, or put the whole site behind the host's access control. On Vercel, Deployment Protection set to "All Deployments" covers production domains as well as previews, on every plan ([Vercel Deployment Protection](https://vercel.com/docs/deployment-protection), checked 17 December 2026). Business or personal data in a public static file is a **blocker**. Prove it with `sec-probe send --path /data/<file>.json` and no token.
 
 ## 2. Sign-up and accounts
 
@@ -89,6 +91,7 @@ A six-digit code has a million possible values. With no limit on wrong guesses, 
 | Tokens verified, not decoded | Blocker | A07 |
 | Supabase server code uses `getClaims`/`getUser`, not `getSession` | Major | A07 |
 | Every API route, Route Handler and Server Action checks the user | Blocker | A07 |
+| No business or personal data in static files served to anyone (probed) | Blocker | A01 |
 | Auth not enforced only in middleware/Proxy | Major | A01 |
 | Public sign-up disabled where the product doesn't need it | Major | A07 |
 | Email confirmation on where email matters (owner confirms) | Minor | A07 |

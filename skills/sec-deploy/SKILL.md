@@ -46,7 +46,7 @@ Facts below were checked against Vercel and Netlify documentation in December 20
 Search for these, and run `sec-probe scan`:
 
 - **Debug and test routes:** `/api/debug`, `/api/test`, `/api/seed`, `/api/reset`, `/api/migrate`, `/api/admin/*` without a role check (`sec-access`), `/api/env`, `/api/health` that returns config. Remove them, or gate them on `process.env.NODE_ENV !== 'production'` **and** an admin check. A route that resets or seeds production data: **blocker**. One that returns env or config: **blocker**.
-- **Cron endpoints** (`vercel.json` `crons`) are ordinary public URLs. Check the `Authorization: Bearer ${process.env.CRON_SECRET}` header Vercel sends, or anyone can trigger the job. Unprotected cron that sends email or changes data: **major**.
+- **Cron endpoints** (`vercel.json` `crons`) are ordinary public URLs. Check the `Authorization: Bearer ${process.env.CRON_SECRET}` header Vercel sends, or anyone can trigger the job. Compare it in constant time, so the response time doesn't give the secret away a character at a time: `crypto.timingSafeEqual` on two Buffers, after checking their lengths match (it throws on different lengths). The same applies to any shared secret or API key the server checks. A plain `===` on a secret is **minor**. Unprotected cron that sends email or changes data: **major**.
 - **GraphQL introspection, Swagger and OpenAPI pages** in production: turn them off unless the API is public by design. **Minor.**
 - **Admin panels** sit behind auth and a role check, and ideally on a path that's not guessable. That isn't a control on its own.
 
